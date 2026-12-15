@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>鮮煮 FridgeChef — iPhone 與 iPad 自適應食譜 App</title>
+  <meta name="description" content="依照目前冰箱剩餘食材智慧推薦食譜，支援減脂餐、台式、日式、義式、韓式與泰式料理。">
+  <meta name="theme-color" content="#F7F8F6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="鮮煮">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 11h16v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-4z"></path>
+              <path d="M2 11h2"></path>
+              <path d="M20 11h2"></path>
+              <path d="M6 8h12"></path>
+              <path d="M12 8V5c0-1.1.9-2 2-2"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">鮮煮 FridgeChef</div>
+            <div class="brand-sub">智慧食材配對 · 66 食材 · 63 道多國食譜</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="icon-pill-btn" id="openShoppingBtn" aria-label="採買清單">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="21" r="1"></circle>
+              <circle cx="20" cy="21" r="1"></circle>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+            </svg>
+            <span>採買清單</span>
+            <span class="badge-dot is-zero" id="shoppingBadge">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Floating Cooking Timer Banner -->
+    <div class="timer-banner" id="timerBanner" role="status" aria-live="polite">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="13" r="8"></circle>
+        <path d="M12 9v4l2 2"></path>
+        <path d="M9 2h6"></path>
+      </svg>
+      <span id="timerText">00:00</span>
+      <button type="button" id="timerPauseBtn">暫停</button>
+      <button type="button" id="timerStopBtn">結束</button>
+    </div>
+
+    <!-- Main Scrollable Content -->
+    <main class="app-main" id="appMain">
+      <!-- TAB 1: 選食材 -->
+      <section class="tab-panel is-active" id="panel-ingredients" aria-label="選擇現有食材">
+        <div class="section-head">
+          <div>
+            <h1 class="section-title">冰箱裡還有什麼？</h1>
+            <p class="section-desc">勾選現有食材，即刻配對最合適的家常與多國食譜</p>
+          </div>
+        </div>
+
+        <div class="search-row">
+          <div class="search-box">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" class="search-input" id="ingSearchInput" placeholder="搜尋食材名稱（如：雞蛋、蛤蠣、雞胸）" autocomplete="off">
+            <button type="button" class="search-clear" id="ingSearchClear" aria-label="清除搜尋">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+          <button type="button" class="add-custom-btn" id="openCustomIngBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>自訂食材</span>
+          </button>
+        </div>
+
+        <div class="chips-scroll" id="ingCategoryBar" role="tablist" aria-label="食材分類"></div>
+
+        <div class="selected-strip" id="selectedStrip">
+          <div class="selected-tags" id="selectedTags"></div>
+          <button type="button" class="clear-all-link" id="clearSelectedBtn">全部清空</button>
+        </div>
+
+        <!-- Zero-flicker persistent ingredient grid -->
+        <div class="ingredient-grid" id="ingredientGrid"></div>
+
+        <div class="empty-box" id="ingEmptyBox" style="display:none; margin-top: 16px;">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <h3>找不到符合的食材</h3>
+          <p>可以清除搜尋條件，或直接新增為自訂食材</p>
+          <button type="button" class="primary-btn" id="emptyAddCustomBtn">新增自訂食材</button>
+        </div>
+      </section>
+
+      <!-- TAB 2: 建議食譜 -->
+      <section class="tab-panel" id="panel-suggest" aria-label="建議食譜">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">為您配對的建議食譜</h2>
+            <p class="section-desc" id="suggestSummary">依勾選食材符合度自動排序</p>
+          </div>
+        </div>
+
+        <div class="chips-scroll" id="suggestCuisineBar"></div>
+        <div id="suggestContainer"></div>
+      </section>
+
+      <!-- TAB 3: 搜尋與收藏 -->
+      <section class="tab-panel" id="panel-explore" aria-label="搜尋與收藏食譜">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">食譜圖鑑與收藏</h2>
+            <p class="section-desc">瀏覽全部 63 道精選食譜（涵蓋減脂、台、日、義、韓、泰），或檢視您的私人收藏</p>
+          </div>
+        </div>
+
+        <div class="segmented-control" role="tablist">
+          <button type="button" class="seg-btn is-active" data-subtab="search">搜尋食譜</button>
+          <button type="button" class="seg-btn" data-subtab="saved">已收藏 (<span id="savedCountInline">0</span>)</button>
+        </div>
+
+        <div id="exploreSearchControls">
+          <div class="search-row">
+            <div class="search-box">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" class="search-input" id="recipeSearchInput" placeholder="搜尋菜名、食材或菜系（如：青醬義大利麵、打拋豬、泡菜）" autocomplete="off">
+              <button type="button" class="search-clear" id="recipeSearchClear" aria-label="清除搜尋">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="quick-tags" id="quickTagsBar"></div>
+          <div class="chips-scroll" id="exploreCuisineBar"></div>
+        </div>
+
+        <div id="exploreContainer"></div>
+      </section>
+
+      <!-- TAB 4: 流程與安裝 -->
+      <section class="tab-panel" id="panel-guide" aria-label="使用流程與安裝指南">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">使用流程 DEMO 與安裝指南</h2>
+            <p class="section-desc">直覺易用、無需額外設定，四個步驟輕鬆搞定今日餐桌</p>
+          </div>
+        </div>
+
+        <div class="guide-grid">
+          <article class="guide-step-card">
+            <div class="guide-step-head">
+              <div class="step-num">01</div>
+              <h3>打勾選取現有食材</h3>
+            </div>
+            <p class="guide-step-desc">開啟「選食材」分頁，透過分類篩選或即時搜尋，輕點冰箱現有的蔬菜、肉類、海鮮或常備辛香料。</p>
+            <div class="mini-demo-box">
+              <div class="mini-demo-chips">
+                <span class="mini-chip on">雞蛋</span>
+                <span class="mini-chip on">白飯</span>
+                <span class="mini-chip on">青蔥</span>
+                <span class="mini-chip">番茄</span>
+              </div>
+              <span style="font-size:12px;font-weight:700;color:var(--sage-dark);white-space:nowrap;">已勾選 3 項</span>
+            </div>
+          </article>
+
+          <article class="guide-step-card">
+            <div class="guide-step-head">
+              <div class="step-num">02</div>
+              <h3>點擊底部「建議食譜」</h3>
+            </div>
+            <p class="guide-step-desc">勾選完畢後輕點底部懸浮操作列的「建議食譜」，系統立即快速計算所有食譜的食材符合度。</p>
+            <div class="mini-demo-box" style="background:var(--ink);color:#FFF;border-color:var(--ink);">
+              <span style="font-size:12.5px;font-weight:600;">已選 3 項 · 可立即烹飪</span>
+              <span style="padding:5px 11px;border-radius:9px;background:var(--sage);font-size:12px;font-weight:700;">建議食譜 →</span>
+            </div>
+          </article>
+
+          <article class="guide-step-card">
+            <div class="guide-step-head">
+              <div class="step-num">03</div>
+              <h3>依符合度挑選與補料</h3>
+            </div>
+            <p class="guide-step-desc">優先查看「現有食材即可做（100%）」料理，也可從「只差 1～2 樣」中將缺少的食材一鍵加入採買清單。</p>
+            <div class="mini-demo-box">
+              <span style="font-size:12.5px;font-weight:700;color:var(--ink);">黃金青蔥蛋炒飯</span>
+              <span class="group-pill exact">100% 符合</span>
+            </div>
+          </article>
+
+          <article class="guide-step-card">
+            <div class="guide-step-head">
+              <div class="step-num">04</div>
+              <h3>依步驟打勾與計時烹飪</h3>
+            </div>
+            <p class="guide-step-desc">點進食譜詳情可自由切換 1～6 人份量與營養估算，邊煮邊勾選完成步驟，還能直接啟動內建倒數計時器。</p>
+            <div class="mini-demo-box">
+              <span style="font-size:12px;color:var(--ink-secondary);">3 人份 · 460 kcal</span>
+              <span style="font-size:12px;font-weight:700;color:var(--sage-dark);">計時 03:00</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="install-box">
+          <h3>安裝至 iPhone / iPad 主畫面（全螢幕 App）</h3>
+          <p class="section-desc" style="margin-top:0;">所有 66 項食材縮圖、63 道菜品實拍圖與完整食譜皆透過瀏覽器快取儲存，開啟流暢迅速。</p>
+          <div class="install-steps">
+            <div class="install-step">
+              <div class="install-step-label">Step 1</div>
+              <strong>使用 Safari 開啟網址</strong>
+              <p>在 iPhone 或 iPad 上以內建 Safari 瀏覽器開啟鮮煮網址（請勿使用 LINE 內建瀏覽器）。</p>
+            </div>
+            <div class="install-step">
+              <div class="install-step-label">Step 2</div>
+              <strong>點選底部「分享」圖示</strong>
+              <p>點擊 Safari 工具列中間的「方框向上箭頭」分享按鈕，向下滑動功能選單。</p>
+            </div>
+            <div class="install-step">
+              <div class="install-step-label">Step 3</div>
+              <strong>選擇「加入主畫面」</strong>
+              <p>點選「加入主畫面」並按右上角「新增」，即可像原生 App 一樣從桌面全螢幕啟動。</p>
+            </div>
+          </div>
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <span style="font-size:12.5px;color:var(--ink-secondary);" id="offlineStatusText">圖片快取準備中…</span>
+            <button type="button" class="secondary-btn" id="warmCacheBtn">預載全部圖片加速開啟</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Suggest Bar (Only visible on Ingredients Tab) -->
+    <div class="floating-cta-wrap" id="floatingCtaWrap">
+      <div class="floating-cta">
+        <div class="cta-meta">
+          <div class="cta-count" id="ctaCountText">尚未勾選食材</div>
+          <div class="cta-hint" id="ctaHintText">點選上方食材卡片開始配對</div>
+        </div>
+        <div class="cta-actions">
+          <button type="button" class="cta-primary" id="goSuggestBtn">
+            <span>建議食譜</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom iOS Tab Bar -->
+    <nav class="tab-bar" aria-label="主導覽列">
+      <div class="tab-bar-inner">
+        <button type="button" class="tab-btn is-active" data-tab="ingredients">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <path d="M14 17.5l2.2 2.2L21 15"></path>
+          </svg>
+          <span>選食材</span>
+          <span class="tab-count is-zero" id="tabIngCount">0</span>
+        </button>
+
+        <button type="button" class="tab-btn" data-tab="suggest">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 11h16v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-4z"></path>
+            <path d="M6 8h12"></path>
+            <path d="M12 8V5"></path>
+          </svg>
+          <span>建議食譜</span>
+          <span class="tab-count is-zero" id="tabSuggestCount">0</span>
+        </button>
+
+        <button type="button" class="tab-btn" data-tab="explore">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>搜尋與收藏</span>
+        </button>
+
+        <button type="button" class="tab-btn" data-tab="guide">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="2" width="14" height="20" rx="2.5"></rect>
+            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+          </svg>
+          <span>流程與安裝</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Modal 1: Recipe Detail -->
+  <div class="modal-backdrop" id="recipeModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="modal-dialog">
+      <button type="button" class="modal-close-fab" id="closeDetailBtn" aria-label="關閉食譜詳情">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <div class="modal-scroll" id="recipeModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Custom Ingredient -->
+  <div class="modal-backdrop" id="customIngModal" role="dialog" aria-modal="true" aria-labelledby="customIngTitle">
+    <div class="modal-dialog is-compact">
+      <div class="compact-head">
+        <h3 id="customIngTitle">新增自訂食材</h3>
+        <button type="button" class="secondary-btn" style="height:32px;padding:0 10px;" data-close-modal="customIngModal">關閉</button>
+      </div>
+      <form class="compact-body" id="customIngForm">
+        <div class="form-field">
+          <label for="customIngName">食材名稱</label>
+          <input type="text" id="customIngName" class="form-control" placeholder="例如：節瓜、金針菇、雞蛋豆腐" maxlength="16" required>
+        </div>
+        <div class="form-field">
+          <label for="customIngCat">所屬分類</label>
+          <select id="customIngCat" class="form-control">
+            <option value="veg">蔬菜</option>
+            <option value="meat">肉類與蛋</option>
+            <option value="seafood">海鮮</option>
+            <option value="staple">主食與豆製品</option>
+            <option value="seasoning">辛香料與乳製品</option>
+          </select>
+        </div>
+        <button type="submit" class="primary-btn" style="width:100%;">加入並立即勾選</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: Shopping List -->
+  <div class="modal-backdrop" id="shoppingModal" role="dialog" aria-modal="true" aria-labelledby="shoppingModalTitle">
+    <div class="modal-dialog is-compact">
+      <div class="compact-head">
+        <h3 id="shoppingModalTitle">缺料採買清單</h3>
+        <button type="button" class="secondary-btn" style="height:32px;padding:0 10px;" data-close-modal="shoppingModal">關閉</button>
+      </div>
+      <div class="compact-body" id="shoppingModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
