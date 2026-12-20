@@ -1,13 +1,15 @@
-const CACHE_NAME = 'fridgechef-cache-v2.3';
+const CACHE_NAME = 'fridgechef-cache-v3.0';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './data.js',
   './app.js',
-  './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './manifest.json?v=3',
+  './icons/apple-touch-icon.png?v=3',
+  './icons/icon-192.png?v=3',
+  './icons/icon-512.png?v=3',
+  './icons/favicon-32.png?v=3'
 ];
 
 self.addEventListener('install', (event) => {
