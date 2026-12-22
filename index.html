@@ -16,7 +16,32 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=3">
   <link rel="stylesheet" href="./styles.css">
 </head>
-<body>
+<body class="is-launching">
+  <!-- Launch Intro Animation -->
+  <div class="launch-splash" id="launchSplash" role="presentation" aria-hidden="true">
+    <div class="launch-ambient" aria-hidden="true"></div>
+    <div class="launch-stage">
+      <div class="launch-emblem-wrap">
+        <span class="launch-ring launch-ring-1"></span>
+        <span class="launch-ring launch-ring-2"></span>
+        <svg class="launch-steam" viewBox="0 0 88 36" fill="none" aria-hidden="true">
+          <path class="steam-path steam-1" d="M27 32 C23 24, 30 16, 26 7" stroke="#5A9174" stroke-width="2" stroke-linecap="round"/>
+          <path class="steam-path steam-2" d="M44 33 C39 23, 49 14, 44 4" stroke="#3A6B52" stroke-width="2.2" stroke-linecap="round"/>
+          <path class="steam-path steam-3" d="M61 32 C57 24, 64 16, 60 8" stroke="#C8A96E" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div class="launch-logo-card">
+          <img src="./icons/icon-192.png?v=3" alt="鮮煮 FridgeChef" width="92" height="92" decoding="sync">
+        </div>
+      </div>
+      <div class="launch-wordmark">
+        <div class="launch-zh">鮮煮</div>
+        <div class="launch-en">FRIDGECHEF</div>
+      </div>
+      <p class="launch-tagline">為今日冰箱，尋找最溫柔的一餐</p>
+      <div class="launch-bar" aria-hidden="true"><span class="launch-bar-fill"></span></div>
+    </div>
+  </div>
+
   <div class="app-shell">
     <!-- Top Header -->
     <header class="app-header">

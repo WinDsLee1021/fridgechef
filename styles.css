@@ -1672,3 +1672,250 @@ img {
 .toast.is-visible {
   opacity: 1;
 }
+
+/* ==========================================================================
+   Launch Intro Animation ("晨光蒸氣 · 鮮煮綻放")
+   ========================================================================== */
+.app-shell {
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center top;
+}
+
+body.is-launching .app-shell {
+  transform: scale(0.986);
+}
+
+.launch-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
+  background: radial-gradient(circle at 50% 42%, #FFFFFF 0%, #F7F8F6 56%, #EAEFE7 100%);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.48s cubic-bezier(0.4, 0, 0.2, 1), transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.launch-splash.is-leaving {
+  opacity: 0;
+  transform: scale(1.032);
+  pointer-events: none;
+}
+
+.launch-ambient {
+  position: absolute;
+  width: min(72vw, 380px);
+  height: min(72vw, 380px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(58, 107, 82, 0.13) 0%, rgba(200, 169, 110, 0.06) 45%, rgba(247, 248, 246, 0) 72%);
+  filter: blur(12px);
+  animation: launchAmbientPulse 1.6s ease-out forwards;
+  pointer-events: none;
+}
+
+.launch-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.launch-emblem-wrap {
+  position: relative;
+  width: 112px;
+  height: 126px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.launch-steam {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 78px;
+  height: 34px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.steam-path {
+  stroke-dasharray: 34;
+  stroke-dashoffset: 34;
+  opacity: 0;
+  animation: launchSteamRise 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.steam-1 { animation-delay: 0.28s; }
+.steam-2 { animation-delay: 0.18s; }
+.steam-3 { animation-delay: 0.36s; }
+
+.launch-ring {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 92px;
+  height: 92px;
+  margin-left: -46px;
+  border-radius: 26px;
+  border: 1.5px solid rgba(58, 107, 82, 0.26);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.launch-ring-1 {
+  animation: launchRipple 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+}
+
+.launch-ring-2 {
+  border-color: rgba(200, 169, 110, 0.28);
+  animation: launchRipple 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.38s forwards;
+}
+
+.launch-logo-card {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #2C5440;
+  box-shadow: 0 18px 40px rgba(35, 73, 55, 0.22), 0 4px 12px rgba(35, 73, 55, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  transform: scale(0.76) translateY(14px);
+  animation: launchLogoIn 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.04s forwards;
+}
+
+.launch-logo-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.launch-wordmark {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: launchTextUp 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards;
+}
+
+.launch-zh {
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  padding-left: 0.16em;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.launch-en {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  color: var(--sage);
+}
+
+.launch-tagline {
+  margin: 12px 0 22px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--ink-secondary);
+  opacity: 0;
+  transform: translateY(8px);
+  animation: launchTextUp 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.4s forwards;
+}
+
+.launch-bar {
+  width: 108px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(58, 107, 82, 0.14);
+  overflow: hidden;
+  opacity: 0;
+  animation: launchFadeIn 0.3s ease 0.35s forwards;
+}
+
+.launch-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5E9779, #3A6B52, #C8A96E);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: launchProgress 0.92s cubic-bezier(0.25, 0.9, 0.35, 1) 0.32s forwards;
+}
+
+@keyframes launchAmbientPulse {
+  0% { opacity: 0; transform: scale(0.75); }
+  45% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0.85; transform: scale(1.1); }
+}
+
+@keyframes launchLogoIn {
+  0% { opacity: 0; transform: scale(0.76) translateY(14px); }
+  70% { opacity: 1; transform: scale(1.03) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes launchRipple {
+  0% { opacity: 0.65; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.56); }
+}
+
+@keyframes launchSteamRise {
+  0% { stroke-dashoffset: 34; opacity: 0; transform: translateY(5px); }
+  38% { stroke-dashoffset: 0; opacity: 0.82; transform: translateY(0); }
+  100% { stroke-dashoffset: -12; opacity: 0; transform: translateY(-7px); }
+}
+
+@keyframes launchTextUp {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes launchFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes launchProgress {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-ambient,
+  .launch-logo-card,
+  .launch-ring,
+  .steam-path,
+  .launch-wordmark,
+  .launch-tagline,
+  .launch-bar,
+  .launch-bar-fill {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .launch-ring,
+  .launch-steam {
+    display: none;
+  }
+  .launch-bar-fill {
+    transform: scaleX(1) !important;
+  }
+  .app-shell,
+  .launch-splash {
+    transition-duration: 0.25s !important;
+  }
+}

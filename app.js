@@ -1207,6 +1207,45 @@
     });
   }
 
+  // ---------- Launch Intro Animation Controller ----------
+  function initLaunchSplash() {
+    const splash = document.getElementById('launchSplash');
+    if (!splash) {
+      document.body.classList.remove('is-launching');
+      return;
+    }
+
+    let dismissed = false;
+    const dismiss = () => {
+      if (dismissed) return;
+      dismissed = true;
+      splash.classList.add('is-leaving');
+      document.body.classList.remove('is-launching');
+      setTimeout(() => {
+        if (splash.parentNode) splash.parentNode.removeChild(splash);
+      }, 520);
+    };
+
+    // Allow impatient users to tap anywhere to enter immediately
+    splash.addEventListener('click', dismiss, { once: true });
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      setTimeout(dismiss, 360);
+      return;
+    }
+
+    // Wait for first-fold ingredient images to finish decoding during splash for zero-flicker reveal
+    const minDuration = new Promise((r) => setTimeout(r, 1280));
+    const maxWait = new Promise((r) => setTimeout(r, 1600));
+    const firstImages = Array.from(document.querySelectorAll('#ingredientGrid img')).slice(0, 18);
+    const decodeBatch = Promise.all(
+      firstImages.map((im) => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()))
+    );
+
+    Promise.race([Promise.all([minDuration, decodeBatch]), maxWait]).then(dismiss);
+  }
+
   // ---------- Bootstrap ----------
   function init() {
     renderCategoryBar();
@@ -1216,6 +1255,7 @@
     updateShoppingBadge();
     bindEvents();
     registerServiceWorker();
+    initLaunchSplash();
   }
 
   if (document.readyState === 'loading') {
