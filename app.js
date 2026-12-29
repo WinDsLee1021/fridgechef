@@ -39,15 +39,20 @@
     shoppingList: loadJSON(STORAGE_KEYS.shopping, []), // [{ id, name, bought }]
     activeRecipeId: null,
     activeServings: 2,
-    checkedSteps: new Set(),
-    // Cooking Timer
+    checkedStepsByRecipe: new Map(), // recipeId -> Set<number>
+    // Cooking Timer (wall-clock based to avoid iOS background drift)
     timerSecondsLeft: 0,
+    timerEndTime: 0,
     timerRunning: false,
     timerInterval: null
   };
 
-  // Persistent DOM card map: ingredientId -> button element (never destroyed on filter/toggle)
+  // Persistent DOM card map: ingredientId -> card element (never destroyed on filter/toggle)
   const ingCardMap = new Map();
+  // Modal trigger element map for restoring keyboard focus on close
+  const modalLastFocus = new Map();
+  // Singleton AudioContext unlocked on user gesture for iOS Safari compatibility
+  let sharedAudioCtx = null;
 
   // ---------- Helpers ----------
   function loadJSON(key, fallback) {
@@ -73,6 +78,21 @@
       .replace(/"/g, '&quot;');
   }
 
+  // Taiwan common variant & synonym normalization for search and duplicate detection
+  function normalizeQuery(str) {
+    return String(str || '')
+      .trim()
+      .toLowerCase()
+      .replace(/花椰菜/g, '青花菜')
+      .replace(/蕃茄/g, '番茄')
+      .replace(/蛤蜊/g, '蛤蠣')
+      .replace(/節瓜/g, '櫛瓜')
+      .replace(/義大利面/g, '義大利麵')
+      .replace(/意式/g, '義式')
+      .replace(/起士|乳酪/g, '起司')
+      .replace(/中卷/g, '透抽');
+  }
+
   function getAllIngredients() {
     return [...DEFAULT_INGREDIENTS, ...state.customIngredients];
   }
@@ -91,6 +111,39 @@
     return String(Math.round(val * 10) / 10);
   }
 
+  function pruneStoredState() {
+    if (!Array.isArray(state.customIngredients)) {
+      state.customIngredients = [];
+    }
+    if (!Array.isArray(state.shoppingList)) {
+      state.shoppingList = [];
+    }
+
+    const validIngIds = new Set(getAllIngredients().map((x) => x.id));
+    let selectedChanged = false;
+    for (const id of Array.from(state.selectedIds)) {
+      if (!validIngIds.has(id)) {
+        state.selectedIds.delete(id);
+        selectedChanged = true;
+      }
+    }
+    if (selectedChanged) {
+      saveJSON(STORAGE_KEYS.selected, Array.from(state.selectedIds));
+    }
+
+    const validRecipeIds = new Set(RECIPES.map((r) => r.id));
+    let savedChanged = false;
+    for (const id of Array.from(state.savedRecipeIds)) {
+      if (!validRecipeIds.has(id)) {
+        state.savedRecipeIds.delete(id);
+        savedChanged = true;
+      }
+    }
+    if (savedChanged) {
+      saveJSON(STORAGE_KEYS.saved, Array.from(state.savedRecipeIds));
+    }
+  }
+
   let toastTimer = null;
   function showToast(msg) {
     const el = document.getElementById('toast');
@@ -102,9 +155,49 @@
 
   // Fallback inline SVG data URL only if an image file is unexpectedly missing
   function createFallbackSvg(label) {
-    const safe = String(label || '食材').slice(0, 6);
+    const safe = escapeHTML(String(label || '食材').slice(0, 6));
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="100%" height="100%" fill="#E8ECE6"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#3A6B52" font-family="sans-serif" font-size="24" font-weight="700">${safe}</text></svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function bindImageFallbacks(container) {
+    container.querySelectorAll('img').forEach((img) => {
+      const applyFallback = () => {
+        if (img.dataset.fallbackApplied) return;
+        img.dataset.fallbackApplied = '1';
+        img.src = createFallbackSvg(img.alt || '料理');
+      };
+      img.addEventListener('error', applyFallback, { once: true });
+      if (img.complete && img.naturalWidth === 0) {
+        applyFallback();
+      }
+    });
+  }
+
+  async function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {
+        // fall through to execCommand fallback
+      }
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (_) {
+      return false;
+    }
   }
 
   // ---------- Recipe Matching Engine ----------
@@ -147,16 +240,20 @@
   }
 
   // ---------- Zero-Flicker Ingredient Grid ----------
-  function createIngredientCardElement(ing) {
+  function createIngredientCardElement(ing, index) {
     const isCustom = !ing.img;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ing-card' + (state.selectedIds.has(ing.id) ? ' is-selected' : '');
-    btn.dataset.id = ing.id;
-    btn.dataset.category = ing.category;
-    btn.dataset.lowfat = ing.isLowFat ? '1' : '0';
-    btn.dataset.name = ing.name.toLowerCase();
-    btn.setAttribute('aria-pressed', state.selectedIds.has(ing.id) ? 'true' : 'false');
+    const isSelected = state.selectedIds.has(ing.id);
+
+    const card = document.createElement(isCustom ? 'div' : 'button');
+    if (!isCustom) {
+      card.type = 'button';
+      card.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    }
+    card.className = 'ing-card' + (isCustom ? ' is-custom' : '') + (isSelected ? ' is-selected' : '');
+    card.dataset.id = ing.id;
+    card.dataset.category = ing.category;
+    card.dataset.lowfat = ing.isLowFat ? '1' : '0';
+    card.dataset.name = normalizeQuery(ing.name);
 
     const mediaDiv = document.createElement('div');
     mediaDiv.className = 'ing-media';
@@ -173,7 +270,8 @@
       img.width = 320;
       img.height = 320;
       img.loading = 'eager';
-      img.decoding = 'sync';
+      // First 18 cards sync-decode during launch splash; remaining async-decode for 60fps smoothness
+      img.decoding = typeof index === 'number' && index < 18 ? 'sync' : 'async';
       img.draggable = false;
       img.onerror = function () {
         this.onerror = null;
@@ -204,32 +302,46 @@
     body.appendChild(nameSpan);
 
     if (isCustom) {
-      const del = document.createElement('span');
-      del.className = 'ing-del-btn';
-      del.title = '移除自訂食材';
-      del.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-      del.addEventListener('click', (e) => {
+      // Separate focusable toggle button and delete button (avoids nesting interactive elements)
+      const triggerBtn = document.createElement('button');
+      triggerBtn.type = 'button';
+      triggerBtn.className = 'ing-card-btn';
+      triggerBtn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      triggerBtn.appendChild(mediaDiv);
+      triggerBtn.appendChild(body);
+      triggerBtn.addEventListener('click', () => toggleIngredient(ing.id));
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'ing-del-btn';
+      delBtn.title = '移除自訂食材';
+      delBtn.setAttribute('aria-label', `移除自訂食材 ${ing.name}`);
+      delBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+      delBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         removeCustomIngredient(ing.id);
       });
-      body.appendChild(del);
+
+      card.appendChild(triggerBtn);
+      card.appendChild(delBtn);
+    } else {
+      card.appendChild(mediaDiv);
+      card.appendChild(body);
+      card.addEventListener('click', () => toggleIngredient(ing.id));
     }
 
-    btn.appendChild(mediaDiv);
-    btn.appendChild(body);
-
-    btn.addEventListener('click', () => toggleIngredient(ing.id));
-    return btn;
+    return card;
   }
 
   function initIngredientGridOnce() {
     const grid = document.getElementById('ingredientGrid');
     const frag = document.createDocumentFragment();
-    for (const ing of getAllIngredients()) {
-      const card = createIngredientCardElement(ing);
+    const all = getAllIngredients();
+    all.forEach((ing, idx) => {
+      const card = createIngredientCardElement(ing, idx);
       ingCardMap.set(ing.id, card);
       frag.appendChild(card);
-    }
+    });
     grid.appendChild(frag);
     applyIngredientFilter();
   }
@@ -240,20 +352,22 @@
     if (!card) return;
     const isSel = state.selectedIds.has(id);
     card.classList.toggle('is-selected', isSel);
-    card.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    const pressTarget = card.querySelector('.ing-card-btn') || card;
+    pressTarget.setAttribute('aria-pressed', isSel ? 'true' : 'false');
   }
 
   function syncAllIngredientCardsUI() {
     for (const [id, card] of ingCardMap.entries()) {
       const isSel = state.selectedIds.has(id);
       card.classList.toggle('is-selected', isSel);
-      card.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+      const pressTarget = card.querySelector('.ing-card-btn') || card;
+      pressTarget.setAttribute('aria-pressed', isSel ? 'true' : 'false');
     }
   }
 
   // Only toggles visibility class — NEVER re-renders <img> DOM
   function applyIngredientFilter() {
-    const q = state.ingSearch.trim().toLowerCase();
+    const q = normalizeQuery(state.ingSearch);
     const cat = state.ingCategory;
     let visibleCount = 0;
 
@@ -293,13 +407,14 @@
   function addCustomIngredient(name, category) {
     const trimmed = name.trim();
     if (!trimmed) return;
-    const exists = getAllIngredients().find((x) => x.name === trimmed);
+    const normalizedInput = normalizeQuery(trimmed);
+    const exists = getAllIngredients().find((x) => normalizeQuery(x.name) === normalizedInput);
     if (exists) {
       state.selectedIds.add(exists.id);
       saveJSON(STORAGE_KEYS.selected, Array.from(state.selectedIds));
       syncIngredientCardUI(exists.id);
       renderSelectedStripAndCTA();
-      showToast(`已勾選「${trimmed}」`);
+      showToast(`已勾選「${exists.name}」`);
       return;
     }
 
@@ -316,8 +431,8 @@
     state.selectedIds.add(newIng.id);
     saveJSON(STORAGE_KEYS.selected, Array.from(state.selectedIds));
 
-    // Append only the new card without touching existing 48 images
-    const card = createIngredientCardElement(newIng);
+    // Append only the new card without touching existing 66 images
+    const card = createIngredientCardElement(newIng, ingCardMap.size);
     ingCardMap.set(newIng.id, card);
     document.getElementById('ingredientGrid').appendChild(card);
 
@@ -394,40 +509,60 @@
   // ---------- Filter Bars ----------
   function renderCategoryBar() {
     const bar = document.getElementById('ingCategoryBar');
-    bar.innerHTML = INGREDIENT_CATEGORIES.map(
-      (c) => `<button type="button" class="chip-btn ${state.ingCategory === c.id ? 'is-active' : ''}" data-cat="${c.id}">${escapeHTML(c.label)}</button>`
-    ).join('');
+    bar.innerHTML = INGREDIENT_CATEGORIES.map((c) => {
+      const isActive = state.ingCategory === c.id;
+      return `<button type="button" class="chip-btn ${isActive ? 'is-active' : ''}" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-cat="${c.id}">${escapeHTML(c.label)}</button>`;
+    }).join('');
 
     bar.querySelectorAll('.chip-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.ingCategory = btn.dataset.cat;
-        bar.querySelectorAll('.chip-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+        bar.querySelectorAll('.chip-btn').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
         applyIngredientFilter();
       });
     });
   }
 
-  function renderCuisineBar(containerId, currentValue, onChange) {
+  function renderCuisineBar(containerId, currentValue, onChange, countMap) {
     const bar = document.getElementById(containerId);
-    bar.innerHTML = CUISINE_FILTERS.map(
-      (c) => `<button type="button" class="chip-btn ${currentValue === c.id ? 'is-active' : ''}" data-cuisine="${c.id}">${escapeHTML(c.label)}</button>`
-    ).join('');
+    bar.innerHTML = CUISINE_FILTERS.map((c) => {
+      const isActive = currentValue === c.id;
+      const suffix = countMap && typeof countMap[c.id] === 'number' ? ` (${countMap[c.id]})` : '';
+      return `<button type="button" class="chip-btn ${isActive ? 'is-active' : ''}" aria-pressed="${isActive ? 'true' : 'false'}" data-cuisine="${c.id}">${escapeHTML(c.label + suffix)}</button>`;
+    }).join('');
     bar.querySelectorAll('.chip-btn').forEach((btn) => {
       btn.addEventListener('click', () => onChange(btn.dataset.cuisine));
+    });
+  }
+
+  function syncQuickTagActiveState() {
+    const bar = document.getElementById('quickTagsBar');
+    if (!bar) return;
+    const currentNorm = normalizeQuery(state.recipeSearch);
+    bar.querySelectorAll('.quick-tag-btn').forEach((btn) => {
+      const active = currentNorm.length > 0 && normalizeQuery(btn.dataset.q) === currentNorm;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
   }
 
   function renderQuickSearchTags() {
     const bar = document.getElementById('quickTagsBar');
     bar.innerHTML = QUICK_SEARCH_TAGS.map(
-      (t) => `<button type="button" class="quick-tag-btn" data-q="${escapeHTML(t)}">${escapeHTML(t)}</button>`
+      (t) => `<button type="button" class="quick-tag-btn" aria-pressed="false" data-q="${escapeHTML(t)}">${escapeHTML(t)}</button>`
     ).join('');
     bar.querySelectorAll('.quick-tag-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const input = document.getElementById('recipeSearchInput');
         input.value = btn.dataset.q;
         state.recipeSearch = btn.dataset.q;
+        state.exploreCuisine = 'all';
         document.getElementById('recipeSearchClear').classList.add('is-visible');
+        syncQuickTagActiveState();
         renderExploreTab();
       });
     });
@@ -466,14 +601,14 @@
     }
 
     return `
-      <article class="recipe-card" data-recipe-id="${escapeHTML(recipe.id)}">
+      <article class="recipe-card" tabindex="0" data-recipe-id="${escapeHTML(recipe.id)}">
         <div class="recipe-media">
           <img src="${escapeHTML(recipe.img)}" alt="${escapeHTML(recipe.name)}" width="640" height="420" loading="lazy" decoding="async">
           <div class="recipe-top-badges">
             <span class="cuisine-badge">${escapeHTML(recipe.cuisineLabel)}</span>
             ${badgeHTML}
           </div>
-          <button type="button" class="fav-fab ${isSaved ? 'is-saved' : ''}" data-fav-id="${escapeHTML(recipe.id)}" aria-label="${isSaved ? '取消收藏' : '收藏食譜'}">
+          <button type="button" class="fav-fab ${isSaved ? 'is-saved' : ''}" data-fav-id="${escapeHTML(recipe.id)}" aria-label="${isSaved ? '取消收藏' : '收藏食譜'}" aria-pressed="${isSaved ? 'true' : 'false'}">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
               <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
             </svg>
@@ -495,8 +630,16 @@
   }
 
   function bindRecipeCardEvents(container) {
+    bindImageFallbacks(container);
     container.querySelectorAll('.recipe-card').forEach((card) => {
       card.addEventListener('click', () => openRecipeDetail(card.dataset.recipeId));
+      card.addEventListener('keydown', (e) => {
+        if (e.target.closest('.fav-fab')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openRecipeDetail(card.dataset.recipeId);
+        }
+      });
     });
     container.querySelectorAll('[data-fav-id]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -508,15 +651,14 @@
 
   // ---------- TAB 2: Suggest Tab ----------
   function renderSuggestTab() {
-    renderCuisineBar('suggestCuisineBar', state.suggestCuisine, (val) => {
-      state.suggestCuisine = val;
-      renderSuggestTab();
-    });
-
     const container = document.getElementById('suggestContainer');
     const summaryEl = document.getElementById('suggestSummary');
 
     if (state.selectedIds.size === 0) {
+      renderCuisineBar('suggestCuisineBar', state.suggestCuisine, (val) => {
+        state.suggestCuisine = val;
+        renderSuggestTab();
+      });
       summaryEl.textContent = '請先至「選食材」勾選您冰箱現有的食材';
       container.innerHTML = `
         <div class="empty-box">
@@ -534,6 +676,32 @@
       document.getElementById('backToIngBtn').addEventListener('click', () => switchTab('ingredients'));
       return;
     }
+
+    // Compute per-cuisine cookable counts (exact + almost) for instant visibility
+    const allEvaluated = RECIPES.map(evaluateRecipe);
+    const cuisineCounts = { all: 0 };
+    for (const c of CUISINE_FILTERS) {
+      if (c.id !== 'all') cuisineCounts[c.id] = 0;
+    }
+    for (const item of allEvaluated) {
+      const isCookable = item.missingCount === 0 || (item.missingCount <= 2 && item.matchedCount > 0);
+      if (isCookable) {
+        cuisineCounts.all++;
+        if (typeof cuisineCounts[item.recipe.cuisine] === 'number') {
+          cuisineCounts[item.recipe.cuisine]++;
+        }
+      }
+    }
+
+    renderCuisineBar(
+      'suggestCuisineBar',
+      state.suggestCuisine,
+      (val) => {
+        state.suggestCuisine = val;
+        renderSuggestTab();
+      },
+      cuisineCounts
+    );
 
     const ranked = getRankedMatches(state.suggestCuisine);
     const exact = ranked.filter((x) => x.missingCount === 0);
@@ -638,18 +806,19 @@
     }
 
     controls.style.display = 'block';
+    syncQuickTagActiveState();
     renderCuisineBar('exploreCuisineBar', state.exploreCuisine, (val) => {
       state.exploreCuisine = val;
       renderExploreTab();
     });
 
-    const q = state.recipeSearch.trim().toLowerCase().replace(/意式/g, '義式').replace(/義大利面/g, '義大利麵');
+    const q = normalizeQuery(state.recipeSearch);
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
     const filtered = RECIPES.filter((r) => {
       if (state.exploreCuisine !== 'all' && r.cuisine !== state.exploreCuisine) return false;
       if (!q) return true;
       const ingText = r.ingredients.map((i) => getIngredientName(i.id)).join(' ');
-      const haystack = `${r.name} ${r.subtitle} ${r.cuisineLabel} ${ingText}`.toLowerCase();
+      const haystack = normalizeQuery(`${r.name} ${r.subtitle} ${r.cuisineLabel} ${ingText}`);
       // 1) Direct substring or space-separated token match
       if (tokens.every((t) => haystack.includes(t))) return true;
       // 2) Smart Chinese character-set match (e.g. "青醬義大利麵" -> "羅勒青醬嫩雞義大利麵", "泡菜炒飯" -> "韓式泡菜豬五花炒飯")
@@ -686,61 +855,70 @@
 
     if (state.activeTab === 'suggest') renderSuggestTab();
     if (state.activeTab === 'explore') renderExploreTab();
-    if (state.activeRecipeId === recipeId) renderRecipeDetailModal();
+    if (state.activeRecipeId === recipeId) updateRecipeDetailFav(recipeId);
   }
 
-  // ---------- Recipe Detail Modal ----------
+  // ---------- Recipe Detail Modal (Zero-Flicker Partial Updates) ----------
+  function getCheckedStepsSet(recipeId) {
+    if (!state.checkedStepsByRecipe.has(recipeId)) {
+      state.checkedStepsByRecipe.set(recipeId, new Set());
+    }
+    return state.checkedStepsByRecipe.get(recipeId);
+  }
+
+  function buildIngredientRowInnerHTML(req, scale) {
+    const have = state.selectedIds.has(req.id);
+    const icon =
+      state.selectedIds.size > 0
+        ? have
+          ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--sage)" stroke-width="2.6"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+          : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.4"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
+        : '';
+    const scaledAmt = formatAmount(req.amount * scale);
+    return `
+      <span class="ing-row-left">${icon}<span>${escapeHTML(getIngredientName(req.id))}</span></span>
+      <span class="ing-row-amt" data-base-amt="${req.amount}" data-unit="${escapeHTML(req.unit)}">${scaledAmt} ${escapeHTML(req.unit)}</span>
+    `;
+  }
+
+  function areAllMissingInShoppingList(missing) {
+    if (!missing || missing.length === 0) return false;
+    return missing.every((req) => state.shoppingList.some((x) => x.id === req.id));
+  }
+
   function openRecipeDetail(recipeId) {
     const recipe = RECIPES.find((r) => r.id === recipeId);
     if (!recipe) return;
     state.activeRecipeId = recipeId;
     state.activeServings = recipe.baseServings;
-    state.checkedSteps = new Set();
-    renderRecipeDetailModal();
+    renderRecipeDetailShell(recipe);
     document.getElementById('recipeModalBody').scrollTop = 0;
     openModal('recipeModal');
   }
 
-  function renderRecipeDetailModal() {
-    const recipe = RECIPES.find((r) => r.id === state.activeRecipeId);
-    if (!recipe) return;
+  function renderRecipeDetailShell(recipe) {
     const evalItem = evaluateRecipe(recipe);
     const scale = state.activeServings / recipe.baseServings;
     const isSaved = state.savedRecipeIds.has(recipe.id);
-
-    const nutriKcal = Math.round(recipe.nutrition.kcal * scale);
-    const nutriPro = Math.round(recipe.nutrition.protein * scale);
-    const nutriCarb = Math.round(recipe.nutrition.carbs * scale);
-    const nutriFat = Math.round(recipe.nutrition.fat * scale);
+    const checkedSteps = getCheckedStepsSet(recipe.id);
 
     const ingRowsHTML = recipe.ingredients
       .map((req) => {
         const have = state.selectedIds.has(req.id);
         const cls = state.selectedIds.size > 0 ? (have ? 'have' : 'missing') : '';
-        const icon =
-          state.selectedIds.size > 0
-            ? have
-              ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--sage)" stroke-width="2.6"><polyline points="20 6 9 17 4 12"></polyline></svg>'
-              : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.4"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
-            : '';
-        const scaledAmt = formatAmount(req.amount * scale);
-        return `
-          <li class="ing-check-row ${cls}">
-            <span class="ing-row-left">${icon}<span>${escapeHTML(getIngredientName(req.id))}</span></span>
-            <span class="ing-row-amt">${scaledAmt} ${escapeHTML(req.unit)}</span>
-          </li>
-        `;
+        return `<li class="ing-check-row ${cls}" data-ing-id="${escapeHTML(req.id)}">${buildIngredientRowInnerHTML(req, scale)}</li>`;
       })
       .join('');
 
+    const allInShop = areAllMissingInShoppingList(evalItem.missing);
     const missingBtnHTML =
       state.selectedIds.size > 0 && evalItem.missingCount > 0
-        ? `<button type="button" class="secondary-btn" style="height:32px;font-size:12px;padding:0 11px;color:var(--amber);background:var(--amber-soft);" id="addMissingShopBtn">將 ${evalItem.missingCount} 項缺料加入採買清單</button>`
+        ? `<button type="button" class="secondary-btn add-missing-btn ${allInShop ? 'is-added' : ''}" id="addMissingShopBtn">${allInShop ? '已加入採買清單 ✓' : `將 ${evalItem.missingCount} 項缺料加入採買清單`}</button>`
         : '';
 
     const stepsHTML = recipe.steps
       .map((st, idx) => {
-        const done = state.checkedSteps.has(idx);
+        const done = checkedSteps.has(idx);
         const timerBtn =
           st.timerSeconds > 0
             ? `<button type="button" class="step-timer-btn" data-timer-sec="${st.timerSeconds}">
@@ -749,7 +927,7 @@
                </button>`
             : '';
         return `
-          <li class="step-item ${done ? 'is-done' : ''}" data-step-idx="${idx}">
+          <li class="step-item ${done ? 'is-done' : ''}" role="checkbox" aria-checked="${done ? 'true' : 'false'}" tabindex="0" data-step-idx="${idx}">
             <span class="step-checkbox" aria-hidden="true">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
             </span>
@@ -773,39 +951,43 @@
             <span class="cuisine-badge" style="background:var(--sage-soft);color:var(--sage-dark);display:inline-block;margin-bottom:8px;">${escapeHTML(recipe.cuisineLabel)} · ${recipe.time} 分鐘 · ${escapeHTML(recipe.difficulty)}</span>
             <h2 class="detail-title" id="detailTitle">${escapeHTML(recipe.name)}</h2>
           </div>
-          <button type="button" class="icon-pill-btn" id="detailFavBtn" style="flex-shrink:0;">
+          <button type="button" class="icon-pill-btn" id="detailFavBtn" aria-pressed="${isSaved ? 'true' : 'false'}" style="flex-shrink:0;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="${isSaved ? 'var(--sage)' : 'none'}" stroke="${isSaved ? 'var(--sage)' : 'currentColor'}" stroke-width="2">
               <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
             </svg>
-            <span>${isSaved ? '已收藏' : '收藏'}</span>
+            <span id="detailFavText">${isSaved ? '已收藏' : '收藏'}</span>
           </button>
         </div>
         <p class="detail-sub">${escapeHTML(recipe.subtitle)}</p>
 
+        <div class="nutrition-head">
+          <span>每份營養估算</span>
+          <span class="nutrition-total" id="nutriTotalLabel">共 ${state.activeServings} 人份總計 ${recipe.nutrition.kcal * state.activeServings} kcal</span>
+        </div>
         <div class="nutrition-grid">
-          <div class="nutri-card"><div class="nutri-val">${nutriKcal}</div><div class="nutri-lbl">熱量 kcal</div></div>
-          <div class="nutri-card"><div class="nutri-val">${nutriPro}g</div><div class="nutri-lbl">蛋白質</div></div>
-          <div class="nutri-card"><div class="nutri-val">${nutriCarb}g</div><div class="nutri-lbl">碳水化合物</div></div>
-          <div class="nutri-card"><div class="nutri-val">${nutriFat}g</div><div class="nutri-lbl">脂肪</div></div>
+          <div class="nutri-card"><div class="nutri-val">${recipe.nutrition.kcal}</div><div class="nutri-lbl">熱量 kcal</div></div>
+          <div class="nutri-card"><div class="nutri-val">${recipe.nutrition.protein}g</div><div class="nutri-lbl">蛋白質</div></div>
+          <div class="nutri-card"><div class="nutri-val">${recipe.nutrition.carbs}g</div><div class="nutri-lbl">碳水化合物</div></div>
+          <div class="nutri-card"><div class="nutri-val">${recipe.nutrition.fat}g</div><div class="nutri-lbl">脂肪</div></div>
         </div>
 
         <div class="servings-bar">
           <span style="font-size:13.5px;font-weight:700;">烹飪份量換算</span>
           <div class="servings-stepper">
-            <button type="button" class="stepper-btn" id="servMinusBtn" aria-label="減少份量">−</button>
-            <strong style="min-width:52px;text-align:center;font-size:14.5px;">${state.activeServings} 人份</strong>
-            <button type="button" class="stepper-btn" id="servPlusBtn" aria-label="增加份量">+</button>
+            <button type="button" class="stepper-btn" id="servMinusBtn" aria-label="減少份量" ${state.activeServings <= 1 ? 'disabled' : ''}>−</button>
+            <strong id="servCountLabel" style="min-width:52px;text-align:center;font-size:14.5px;">${state.activeServings} 人份</strong>
+            <button type="button" class="stepper-btn" id="servPlusBtn" aria-label="增加份量" ${state.activeServings >= 6 ? 'disabled' : ''}>+</button>
           </div>
         </div>
 
-        <div class="detail-section-title">
+        <div class="detail-section-title" id="detailIngHead">
           <span>準備食材</span>
-          ${missingBtnHTML}
+          <span id="detailMissingSlot">${missingBtnHTML}</span>
         </div>
-        <ul class="ing-checklist">${ingRowsHTML}</ul>
+        <ul class="ing-checklist" id="detailIngList">${ingRowsHTML}</ul>
 
         <div class="detail-section-title" style="margin-top:14px;font-size:13.5px;color:var(--ink-secondary);">
-          <span>家中常備調味</span>
+          <span>家中常備調味<span class="pantry-note">（依份量酌情增減）</span></span>
         </div>
         <div class="pantry-list">
           ${recipe.pantry.map((p) => `<span class="pantry-pill">${escapeHTML(p)}</span>`).join('')}
@@ -822,45 +1004,43 @@
       </div>
     `;
 
+    bindImageFallbacks(body);
+
     document.getElementById('detailFavBtn').addEventListener('click', () => toggleSavedRecipe(recipe.id));
     document.getElementById('servMinusBtn').addEventListener('click', () => {
       if (state.activeServings > 1) {
         state.activeServings--;
-        renderRecipeDetailModal();
+        updateRecipeDetailServings(recipe);
       }
     });
     document.getElementById('servPlusBtn').addEventListener('click', () => {
       if (state.activeServings < 6) {
         state.activeServings++;
-        renderRecipeDetailModal();
+        updateRecipeDetailServings(recipe);
       }
     });
 
-    const addMissingBtn = document.getElementById('addMissingShopBtn');
-    if (addMissingBtn) {
-      addMissingBtn.addEventListener('click', () => {
-        let added = 0;
-        for (const req of evalItem.missing) {
-          if (!state.shoppingList.some((x) => x.id === req.id)) {
-            state.shoppingList.push({ id: req.id, name: getIngredientName(req.id), bought: false });
-            added++;
-          }
-        }
-        saveJSON(STORAGE_KEYS.shopping, state.shoppingList);
-        updateShoppingBadge();
-        showToast(added > 0 ? `已加入 ${added} 項缺料至採買清單` : '缺料皆已在採買清單中');
-      });
-    }
+    bindAddMissingButton(recipe);
 
     body.querySelectorAll('.step-item').forEach((li) => {
-      li.addEventListener('click', () => {
+      const toggleStep = () => {
         const idx = Number(li.dataset.stepIdx);
-        if (state.checkedSteps.has(idx)) {
-          state.checkedSteps.delete(idx);
-          li.classList.remove('is-done');
+        const set = getCheckedStepsSet(recipe.id);
+        const nextDone = !set.has(idx);
+        if (nextDone) {
+          set.add(idx);
         } else {
-          state.checkedSteps.add(idx);
-          li.classList.add('is-done');
+          set.delete(idx);
+        }
+        li.classList.toggle('is-done', nextDone);
+        li.setAttribute('aria-checked', nextDone ? 'true' : 'false');
+      };
+      li.addEventListener('click', toggleStep);
+      li.addEventListener('keydown', (e) => {
+        if (e.target.closest('.step-timer-btn')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleStep();
         }
       });
     });
@@ -871,6 +1051,89 @@
         startTimer(Number(btn.dataset.timerSec));
       });
     });
+  }
+
+  function bindAddMissingButton(recipe) {
+    const addMissingBtn = document.getElementById('addMissingShopBtn');
+    if (!addMissingBtn) return;
+    addMissingBtn.addEventListener('click', () => {
+      const evalItem = evaluateRecipe(recipe);
+      let added = 0;
+      for (const req of evalItem.missing) {
+        if (!state.shoppingList.some((x) => x.id === req.id)) {
+          state.shoppingList.push({ id: req.id, name: getIngredientName(req.id), bought: false });
+          added++;
+        }
+      }
+      saveJSON(STORAGE_KEYS.shopping, state.shoppingList);
+      updateShoppingBadge();
+      addMissingBtn.classList.add('is-added');
+      addMissingBtn.textContent = '已加入採買清單 ✓';
+      showToast(added > 0 ? `已加入 ${added} 項缺料至採買清單` : '缺料皆已在採買清單中');
+    });
+  }
+
+  // Partial update on serving change — NEVER rebuilds hero image or steps DOM
+  function updateRecipeDetailServings(recipe) {
+    const scale = state.activeServings / recipe.baseServings;
+    const countLabel = document.getElementById('servCountLabel');
+    const totalLabel = document.getElementById('nutriTotalLabel');
+    const minusBtn = document.getElementById('servMinusBtn');
+    const plusBtn = document.getElementById('servPlusBtn');
+
+    if (countLabel) countLabel.textContent = `${state.activeServings} 人份`;
+    if (totalLabel) {
+      totalLabel.textContent = `共 ${state.activeServings} 人份總計 ${recipe.nutrition.kcal * state.activeServings} kcal`;
+    }
+    if (minusBtn) minusBtn.disabled = state.activeServings <= 1;
+    if (plusBtn) plusBtn.disabled = state.activeServings >= 6;
+
+    document.querySelectorAll('#detailIngList .ing-row-amt').forEach((el) => {
+      const baseAmt = Number(el.dataset.baseAmt);
+      const unit = el.dataset.unit || '';
+      el.textContent = `${formatAmount(baseAmt * scale)} ${unit}`;
+    });
+  }
+
+  // Partial update on favorite toggle — NEVER rebuilds hero image
+  function updateRecipeDetailFav(recipeId) {
+    const btn = document.getElementById('detailFavBtn');
+    if (!btn) return;
+    const isSaved = state.savedRecipeIds.has(recipeId);
+    btn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+    const svg = btn.querySelector('svg');
+    if (svg) {
+      svg.setAttribute('fill', isSaved ? 'var(--sage)' : 'none');
+      svg.setAttribute('stroke', isSaved ? 'var(--sage)' : 'currentColor');
+    }
+    const textEl = document.getElementById('detailFavText');
+    if (textEl) textEl.textContent = isSaved ? '已收藏' : '收藏';
+  }
+
+  // Partial update when fridge/shopping status changes while detail modal is open
+  function updateRecipeDetailIngredientsStatus(recipe) {
+    const listEl = document.getElementById('detailIngList');
+    const missingSlot = document.getElementById('detailMissingSlot');
+    if (!listEl || !missingSlot) return;
+
+    const scale = state.activeServings / recipe.baseServings;
+    const evalItem = evaluateRecipe(recipe);
+
+    recipe.ingredients.forEach((req) => {
+      const row = Array.from(listEl.children).find((el) => el.dataset.ingId === req.id);
+      if (!row) return;
+      const have = state.selectedIds.has(req.id);
+      row.classList.toggle('have', state.selectedIds.size > 0 && have);
+      row.classList.toggle('missing', state.selectedIds.size > 0 && !have);
+      row.innerHTML = buildIngredientRowInnerHTML(req, scale);
+    });
+
+    const allInShop = areAllMissingInShoppingList(evalItem.missing);
+    missingSlot.innerHTML =
+      state.selectedIds.size > 0 && evalItem.missingCount > 0
+        ? `<button type="button" class="secondary-btn add-missing-btn ${allInShop ? 'is-added' : ''}" id="addMissingShopBtn">${allInShop ? '已加入採買清單 ✓' : `將 ${evalItem.missingCount} 項缺料加入採買清單`}</button>`
+        : '';
+    bindAddMissingButton(recipe);
   }
 
   // ---------- Shopping List ----------
@@ -910,9 +1173,12 @@
     const boughtCount = state.shoppingList.filter((x) => x.bought).length;
     body.innerHTML = `
       <ul class="shopping-list">${itemsHTML}</ul>
-      <div style="display:flex;gap:8px;margin-top:16px;">
-        <button type="button" class="primary-btn" style="flex:1;" id="importBoughtBtn" ${boughtCount === 0 ? 'disabled style="opacity:0.45;flex:1;"' : ''}>將已買項目加入冰箱 (${boughtCount})</button>
-        <button type="button" class="secondary-btn" id="clearShopBtn">清空</button>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+        <button type="button" class="primary-btn" style="width:100%;" id="importBoughtBtn" ${boughtCount === 0 ? 'disabled' : ''}>將已買項目加入冰箱 (${boughtCount})</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="secondary-btn" style="flex:1;" id="copyShopBtn">複製清單</button>
+          <button type="button" class="secondary-btn" id="clearShopBtn">清空</button>
+        </div>
       </div>
     `;
 
@@ -933,7 +1199,19 @@
         saveJSON(STORAGE_KEYS.shopping, state.shoppingList);
         updateShoppingBadge();
         renderShoppingModal();
+        if (state.activeRecipeId) {
+          const activeRecipe = RECIPES.find((r) => r.id === state.activeRecipeId);
+          if (activeRecipe) updateRecipeDetailIngredientsStatus(activeRecipe);
+        }
       });
+    });
+
+    document.getElementById('copyShopBtn').addEventListener('click', async () => {
+      const pending = state.shoppingList.filter((x) => !x.bought);
+      const targetList = pending.length > 0 ? pending : state.shoppingList;
+      const lines = ['【鮮煮 FridgeChef 採買清單】', ...targetList.map((x) => `- ${x.name}${x.bought ? '（已買）' : ''}`)];
+      const ok = await copyTextToClipboard(lines.join('\n'));
+      showToast(ok ? '已複製採買清單至剪貼簿' : '無法自動複製，請手動選取清單');
     });
 
     document.getElementById('clearShopBtn').addEventListener('click', () => {
@@ -941,16 +1219,22 @@
       saveJSON(STORAGE_KEYS.shopping, []);
       updateShoppingBadge();
       renderShoppingModal();
+      if (state.activeRecipeId) {
+        const activeRecipe = RECIPES.find((r) => r.id === state.activeRecipeId);
+        if (activeRecipe) updateRecipeDetailIngredientsStatus(activeRecipe);
+      }
     });
 
     const importBtn = document.getElementById('importBoughtBtn');
     if (importBtn && boughtCount > 0) {
       importBtn.addEventListener('click', () => {
         const boughtItems = state.shoppingList.filter((x) => x.bought);
+        let importedCount = 0;
         for (const it of boughtItems) {
           if (ingCardMap.has(it.id)) {
             state.selectedIds.add(it.id);
             syncIngredientCardUI(it.id);
+            importedCount++;
           }
         }
         state.shoppingList = state.shoppingList.filter((x) => !x.bought);
@@ -959,32 +1243,64 @@
         updateShoppingBadge();
         renderSelectedStripAndCTA();
         if (state.activeTab === 'suggest') renderSuggestTab();
+        if (state.activeTab === 'explore') renderExploreTab();
+        if (state.activeRecipeId) {
+          const activeRecipe = RECIPES.find((r) => r.id === state.activeRecipeId);
+          if (activeRecipe) updateRecipeDetailIngredientsStatus(activeRecipe);
+        }
         renderShoppingModal();
-        showToast(`已將 ${boughtItems.length} 項已購食材加入冰箱`);
+        showToast(importedCount > 0 ? `已將 ${importedCount} 項已購食材加入冰箱` : '已清除已完成採買項目');
       });
     }
   }
 
-  // ---------- Built-in Cooking Timer ----------
+  // ---------- Built-in Cooking Timer (Drift-Free Wall Clock + Singleton Audio) ----------
   function formatTimerDisplay(sec) {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
+    const clamped = Math.max(0, Math.floor(sec));
+    const m = Math.floor(clamped / 60);
+    const s = clamped % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function unlockAudioContext() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new AudioCtx();
+      }
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+    } catch (_) { /* audio not available */ }
   }
 
   function playTimerBeep() {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.6);
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new AudioCtx();
+      }
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      const now = sharedAudioCtx.currentTime;
+      const tones = [880, 880, 1046.5];
+      tones.forEach((freq, idx) => {
+        const start = now + idx * 0.28;
+        const osc = sharedAudioCtx.createOscillator();
+        const gain = sharedAudioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.16, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+        osc.connect(gain);
+        gain.connect(sharedAudioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.25);
+      });
     } catch (_) { /* audio not available */ }
   }
 
@@ -1001,27 +1317,36 @@
     pauseBtn.textContent = state.timerRunning ? '暫停' : '繼續';
   }
 
+  function tickTimer() {
+    if (!state.timerRunning) return;
+    const remaining = Math.max(0, Math.ceil((state.timerEndTime - Date.now()) / 1000));
+    if (remaining <= 0) {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+      state.timerRunning = false;
+      state.timerSecondsLeft = 0;
+      state.timerEndTime = 0;
+      updateTimerUI();
+      playTimerBeep();
+      if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+      }
+      showToast('烹飪計時時間到！');
+    } else if (remaining !== state.timerSecondsLeft) {
+      state.timerSecondsLeft = remaining;
+      updateTimerUI();
+    }
+  }
+
   function startTimer(seconds) {
+    unlockAudioContext();
     clearInterval(state.timerInterval);
     state.timerSecondsLeft = seconds;
+    state.timerEndTime = Date.now() + seconds * 1000;
     state.timerRunning = true;
     updateTimerUI();
     showToast(`已啟動烹飪計時 ${formatTimerDisplay(seconds)}`);
-
-    state.timerInterval = setInterval(() => {
-      if (!state.timerRunning) return;
-      state.timerSecondsLeft--;
-      if (state.timerSecondsLeft <= 0) {
-        clearInterval(state.timerInterval);
-        state.timerRunning = false;
-        state.timerSecondsLeft = 0;
-        updateTimerUI();
-        playTimerBeep();
-        showToast('烹飪計時時間到！');
-      } else {
-        updateTimerUI();
-      }
-    }, 1000);
+    state.timerInterval = setInterval(tickTimer, 500);
   }
 
   // ---------- Tab & Modal Navigation ----------
@@ -1032,7 +1357,13 @@
       panel.classList.toggle('is-active', panel.id === 'panel-' + tabName);
     });
     document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.tab === tabName);
+      const isActive = btn.dataset.tab === tabName;
+      btn.classList.toggle('is-active', isActive);
+      if (isActive) {
+        btn.setAttribute('aria-current', 'page');
+      } else {
+        btn.removeAttribute('aria-current');
+      }
     });
 
     document.getElementById('floatingCtaWrap').classList.toggle('is-hidden', tabName !== 'ingredients');
@@ -1043,15 +1374,43 @@
   }
 
   function openModal(id) {
-    document.getElementById(id).classList.add('is-open');
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    if (!modal.classList.contains('is-open')) {
+      modalLastFocus.set(id, document.activeElement);
+    }
+    modal.classList.add('is-open');
+
+    // Move focus inside modal for keyboard & screen-reader users
+    requestAnimationFrame(() => {
+      let target = null;
+      if (id === 'recipeModal') {
+        target = document.getElementById('closeDetailBtn');
+      } else if (id === 'customIngModal') {
+        target = document.getElementById('customIngName');
+      } else {
+        target = modal.querySelector('[data-close-modal]');
+      }
+      if (target && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true });
+      }
+    });
   }
 
   function closeModal(id) {
-    document.getElementById(id).classList.remove('is-open');
+    const modal = document.getElementById(id);
+    if (!modal || !modal.classList.contains('is-open')) return;
+    modal.classList.remove('is-open');
     if (id === 'recipeModal') state.activeRecipeId = null;
+
+    const prev = modalLastFocus.get(id);
+    modalLastFocus.delete(id);
+    if (prev && prev.isConnected && typeof prev.focus === 'function') {
+      prev.focus({ preventScroll: true });
+    }
   }
 
-  // ---------- Offline Service Worker & Warm Cache ----------
+  // ---------- Service Worker & Warm Cache ----------
   function registerServiceWorker() {
     const statusEl = document.getElementById('offlineStatusText');
     if (!('serviceWorker' in navigator)) {
@@ -1074,29 +1433,51 @@
 
   async function warmAllImagesCache() {
     const btn = document.getElementById('warmCacheBtn');
-    btn.disabled = true;
-    btn.textContent = '快取預載中…';
     const urls = [
       ...DEFAULT_INGREDIENTS.map((i) => i.img),
       ...RECIPES.map((r) => r.img)
     ];
-    let done = 0;
-    await Promise.all(
-      urls.map(
-        (src) =>
-          new Promise((resolve) => {
-            const im = new Image();
-            im.onload = im.onerror = () => {
-              done++;
-              resolve();
-            };
-            im.src = src;
-          })
-      )
-    );
+    const total = urls.length;
+    const BATCH_SIZE = 8;
+
+    btn.disabled = true;
+    btn.textContent = `預載中 0/${total}…`;
+
+    let processed = 0;
+    let loaded = 0;
+    let failed = 0;
+
+    for (let i = 0; i < total; i += BATCH_SIZE) {
+      const batch = urls.slice(i, i + BATCH_SIZE);
+      await Promise.all(
+        batch.map(
+          (src) =>
+            new Promise((resolve) => {
+              const im = new Image();
+              im.onload = () => {
+                loaded++;
+                processed++;
+                resolve();
+              };
+              im.onerror = () => {
+                failed++;
+                processed++;
+                resolve();
+              };
+              im.src = src;
+            })
+        )
+      );
+      btn.textContent = `預載中 ${processed}/${total}…`;
+    }
+
     btn.disabled = false;
     btn.textContent = '預載全部圖片加速開啟';
-    showToast(`已完成 ${done} 張食材與菜品實拍圖快取`);
+    if (failed === 0) {
+      showToast(`已完成 ${loaded} 張食材與菜品實拍圖快取`);
+    } else {
+      showToast(`已快取 ${loaded} 張圖片（${failed} 張載入失敗）`);
+    }
   }
 
   // ---------- Bind Global Events ----------
@@ -1119,6 +1500,7 @@
       state.ingSearch = '';
       ingClear.classList.remove('is-visible');
       applyIngredientFilter();
+      ingInput.focus();
     });
 
     // Clear selected & Go Suggest
@@ -1130,7 +1512,6 @@
       const prefill = state.ingSearch.trim();
       document.getElementById('customIngName').value = prefill;
       openModal('customIngModal');
-      setTimeout(() => document.getElementById('customIngName').focus(), 50);
     };
     document.getElementById('openCustomIngBtn').addEventListener('click', openCustom);
     document.getElementById('emptyAddCustomBtn').addEventListener('click', openCustom);
@@ -1154,7 +1535,11 @@
     document.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.exploreSubtab = btn.dataset.subtab;
-        document.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+        document.querySelectorAll('.seg-btn').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
         renderExploreTab();
       });
     });
@@ -1164,25 +1549,49 @@
     recInput.addEventListener('input', () => {
       state.recipeSearch = recInput.value;
       recClear.classList.toggle('is-visible', state.recipeSearch.length > 0);
+      syncQuickTagActiveState();
       renderExploreTab();
     });
     recClear.addEventListener('click', () => {
       recInput.value = '';
       state.recipeSearch = '';
       recClear.classList.remove('is-visible');
+      syncQuickTagActiveState();
       renderExploreTab();
+      recInput.focus();
     });
 
     // Timer controls
     document.getElementById('timerPauseBtn').addEventListener('click', () => {
-      state.timerRunning = !state.timerRunning;
+      if (state.timerRunning) {
+        state.timerSecondsLeft = Math.max(1, Math.ceil((state.timerEndTime - Date.now()) / 1000));
+        state.timerRunning = false;
+        state.timerEndTime = 0;
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      } else if (state.timerSecondsLeft > 0) {
+        unlockAudioContext();
+        state.timerRunning = true;
+        state.timerEndTime = Date.now() + state.timerSecondsLeft * 1000;
+        clearInterval(state.timerInterval);
+        state.timerInterval = setInterval(tickTimer, 500);
+      }
       updateTimerUI();
     });
+
     document.getElementById('timerStopBtn').addEventListener('click', () => {
       clearInterval(state.timerInterval);
+      state.timerInterval = null;
       state.timerRunning = false;
       state.timerSecondsLeft = 0;
+      state.timerEndTime = 0;
       updateTimerUI();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.timerRunning) {
+        tickTimer();
+      }
     });
 
     // Warm Cache
@@ -1200,9 +1609,13 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closeModal('recipeModal');
-        closeModal('customIngModal');
-        closeModal('shoppingModal');
+        for (const id of ['shoppingModal', 'customIngModal', 'recipeModal']) {
+          const el = document.getElementById(id);
+          if (el && el.classList.contains('is-open')) {
+            closeModal(id);
+            break;
+          }
+        }
       }
     });
   }
@@ -1248,6 +1661,7 @@
 
   // ---------- Bootstrap ----------
   function init() {
+    pruneStoredState();
     renderCategoryBar();
     renderQuickSearchTags();
     initIngredientGridOnce();

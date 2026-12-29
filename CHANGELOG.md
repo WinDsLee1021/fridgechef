@@ -8,6 +8,37 @@
 
 ---
 
+## [v3.2] — 2026-12-29
+
+### 核心問題修正（Bug 修復與狀態同步）
+- **修正份量換算營養估算邏輯**（`app.js`）：食譜詳情 4 格營養卡改為明確標示「每份營養估算」（切換人份時每份數值不再被錯誤縮減），右側同步動態顯示 `共 N 人份總計 XXXX kcal`，食材用量維持依份量比例即時換算。
+- **食譜詳情零閃爍局部更新**（`app.js`）：改為初次開啟渲染骨架、後續僅局部更新食材用量、營養數值、份量狀態與收藏按鈕，切換 1～6 人份或收藏時不再重建 `.detail-hero img` 與烹飪步驟 DOM，並於 1／6 人份邊界正確禁用 `−`/`+` 按鈕。
+- **烹飪計時器防背景漂移與 iOS 音效修正**（`app.js`）：改採 `timerEndTime` 系統時間差搭配 `visibilitychange` 同步剩餘秒數，解決鎖屏或切分頁漂移；改用單例 `AudioContext` 並於點擊計時手勢當下解鎖，倒數結束播放三音提示並觸發震動回饋。
+- **採買清單禁用態與狀態同步修正**（`app.js`、`styles.css`）：移除 `#importBoughtBtn` 重複 `style` 屬性並補齊 `.primary-btn:disabled` / `.secondary-btn:disabled` 樣式；已買項目匯入冰箱後精準計數並即時同步更新建議食譜、探索圖鑑與開啟中的詳情；啟動時自動過濾 `localStorage` 無效 ID。
+- **跨菜系熱門快搜與視窗高度修正**（`app.js`、`styles.css`）：點擊熱門快搜標籤時自動重置菜系為全部並標示選中狀態；修正 `.modal-dialog` 的 `max-height` 宣告順序為先 `92vh` 後 `92dvh`（桌機 `86vh` → `86dvh`），確保 iOS Safari 動態工具列高度正確。
+- **iPhone 窄屏頂欄按鈕換行修復**（`styles.css`）：為 `.header-actions`、`.icon-pill-btn` 與內部 SVG 補齊 `flex-shrink: 0` 與 `white-space: nowrap`，確保採買清單有數字徽章時於 390px 螢幕仍維持單行 `36px` 高度不擠壓折行。
+- **Service Worker 容錯與快取升級**（`sw.js`）：圖片快取請求補齊 `.catch(() => Response.error())`，導覽請求帶查詢參數時支援回退 `./index.html`，並將快取版本升級至 `fridgechef-cache-v3.2`。
+
+### 網站體驗、搜尋與無障礙優化
+- **台灣常用異體字／同義詞搜尋正規化**（`app.js`、`index.html`）：新增 `normalizeQuery()` 支援「花椰菜→青花菜」「蕃茄→番茄」「蛤蜊→蛤蠣」「節瓜→櫛瓜」「起士／乳酪→起司」「中卷→透抽」「義大利面→義大利麵」「意式→義式」及複合關鍵字比對，並更新自訂食材範例為「小黃瓜、秋葵、豆干」。
+- **烹飪流程體驗升級**（`app.js`、`data.js`）：
+  - 建議食譜頁菜系篩選膠囊新增各菜系符合道數（如 `台式料理 (N)`）。
+  - 採買清單新增一鍵「複製清單」按鈕（含剪貼簿降級處理）；詳情頁加入缺料後按鈕即時切換為「已加入採買清單 ✓」。
+  - 烹飪步驟打勾改由 `Map` 暫存，同次開啟期間關閉重開詳情保留進度；常備調味旁附註「（依份量酌情增減）」。
+  - 補齊 `data.js` 3 處長時間靜置／浸泡步驟計時秒數（300s／900s／600s）。
+- **圖片預載節流與降級容錯**（`app.js`）：`warmAllImagesCache()` 改為每批 8 張併發並即時更新進度與實報成功數；第 19–66 張食材圖改為 `decoding="async"`（前 18 張保持 `sync`、全數 `eager`）；食譜卡片與詳情主圖補齊 `onerror` SVG 降級處理。
+- **響應式排版、iOS 細節與無障礙強化**（`styles.css`、`app.js`、`index.html`）：
+  - 桌機／iPad 橫向（`≥1024px`）食譜圖鑑升為 3 欄網格；非選食材分頁縮減底部留白至 `36px`；已選食材條限高 `92px` 可捲動。
+  - `.search-input`／`.form-control` 採用 `16px` 防止 iOS 自動縮放；搜尋框清除按鈕鎖定垂直正置中（`40×40px` 熱區）；`.detail-hero` 限高 `clamp(190px, 38dvh, 320px)`；計時橫幅採 `tabular-nums` 不換行；補齊 `mobile-web-app-capable` meta 與彈窗安全區底距。
+  - 自訂食材刪除鈕獨立為 `28×28px` 可聚焦 `<button>`（無巢狀互動元素）；補齊分頁／分類 `role="tab"`、`aria-selected`、`aria-current="page"`、食譜卡與步驟鍵盤操作（`role="checkbox"`）、Modal 焦點管理、統一 `:focus-visible` 外框與 `@media (hover: hover)` 防 iOS 黏滯懸停。
+
+### 全端自動化實測與驗證結果
+- **驗證環境**：桌機／iPad（`1024×820`）與 iPhone（`390×844`）雙視窗全功能與視覺實測，共 **33/33 項全數通過**。
+- **驗證亮點**：66 項食材圖與 63 道料理圖零破圖（批次預載實測完成 `129/129`）、Console Error／Page Exception／Failed Request 皆為 0、全站原始檔與介面零「離線」字眼、食材網格與詳情切換全程零閃爍（0 節點重建）、搜尋框 `×` 垂直正置中（`deltaY = 0.00px`）、iPhone 頂欄採買按鈕含徽章維持單行 `36px` 且全 4 分頁 0 橫向溢位、詳情捲到底右上角 `×` 常駐可點擊。
+- **線上部署**：推送至 GitHub Pages（`origin/main`）同步發布上線。
+
+---
+
 ## [v3.1] — 2026-12-22（Commit `dd2030b`）
 
 ### 新增功能與視覺體驗

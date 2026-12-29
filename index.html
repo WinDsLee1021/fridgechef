@@ -6,6 +6,7 @@
   <title>鮮煮 FridgeChef — iPhone 與 iPad 自適應食譜 App</title>
   <meta name="description" content="依照目前冰箱剩餘食材智慧推薦食譜，支援減脂餐、台式、日式、義式、韓式與泰式料理。">
   <meta name="theme-color" content="#F7F8F6">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="鮮煮">
@@ -158,9 +159,9 @@
           </div>
         </div>
 
-        <div class="segmented-control" role="tablist">
-          <button type="button" class="seg-btn is-active" data-subtab="search">搜尋食譜</button>
-          <button type="button" class="seg-btn" data-subtab="saved">已收藏 (<span id="savedCountInline">0</span>)</button>
+        <div class="segmented-control" role="tablist" aria-label="探索模式">
+          <button type="button" class="seg-btn is-active" data-subtab="search" role="tab" aria-selected="true">搜尋食譜</button>
+          <button type="button" class="seg-btn" data-subtab="saved" role="tab" aria-selected="false">已收藏 (<span id="savedCountInline">0</span>)</button>
         </div>
 
         <div id="exploreSearchControls">
@@ -284,7 +285,7 @@
       <div class="floating-cta">
         <div class="cta-meta">
           <div class="cta-count" id="ctaCountText">尚未勾選食材</div>
-          <div class="cta-hint" id="ctaHintText">點選上方食材卡片開始配對</div>
+          <div class="cta-hint" id="ctaHintText">勾選 2～5 項常見食材即可精準配對</div>
         </div>
         <div class="cta-actions">
           <button type="button" class="cta-primary" id="goSuggestBtn">
@@ -301,7 +302,7 @@
     <!-- Bottom iOS Tab Bar -->
     <nav class="tab-bar" aria-label="主導覽列">
       <div class="tab-bar-inner">
-        <button type="button" class="tab-btn is-active" data-tab="ingredients">
+        <button type="button" class="tab-btn is-active" data-tab="ingredients" aria-current="page">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
             <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
@@ -363,7 +364,7 @@
       <form class="compact-body" id="customIngForm">
         <div class="form-field">
           <label for="customIngName">食材名稱</label>
-          <input type="text" id="customIngName" class="form-control" placeholder="例如：節瓜、金針菇、雞蛋豆腐" maxlength="16" required>
+          <input type="text" id="customIngName" class="form-control" placeholder="例如：小黃瓜、秋葵、豆干" maxlength="16" required>
         </div>
         <div class="form-field">
           <label for="customIngCat">所屬分類</label>
