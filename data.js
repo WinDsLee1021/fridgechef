@@ -1,6 +1,6 @@
 /**
  * 鮮煮 FridgeChef — 食材與食譜核心資料庫
- * 66 項精選實拍食材 ＋ 63 道多菜系食譜（一菜一專屬實拍圖）
+ * 66 項精選實拍食材 ＋ 87 道多菜系食譜（含氣炸鍋／電鍋／微波爐免顧火料理，一菜一專屬實拍圖）
  */
 
 window.FRIDGE_DATA = (function () {
@@ -104,16 +104,38 @@ window.FRIDGE_DATA = (function () {
     { id: 'thai', label: '泰式料理' }
   ];
 
+  const APPLIANCE_FILTERS = [
+    { id: 'all', label: '全部廚具' },
+    { id: 'stove', label: '平底鍋／炒鍋' },
+    { id: 'airfryer', label: '氣炸鍋／烤箱' },
+    { id: 'ricecooker', label: '電鍋／電子鍋' },
+    { id: 'microwave', label: '微波爐' }
+  ];
+
+  const APPLIANCE_LABELS = {
+    stove: '平底鍋／炒鍋',
+    airfryer: '氣炸鍋／烤箱',
+    ricecooker: '電鍋／電子鍋',
+    microwave: '微波爐'
+  };
+
+  const QUICK_FILTERS = [
+    { id: 'time15', label: '15 分鐘內極速' },
+    { id: 'time20', label: '20 分鐘內' },
+    { id: 'onepot', label: '一鍋到底' },
+    { id: 'handsfree', label: '免顧火' }
+  ];
+
   const QUICK_SEARCH_TAGS = [
     '青醬義大利麵',
+    '氣炸雞腿',
+    '電鍋炊飯',
+    '茶碗蒸',
     '蛋炒飯',
     '打拋豬',
     '泡菜炒飯',
     '咖哩飯',
     '親子丼',
-    '蒜香白酒蛤蠣',
-    '綠咖哩',
-    '辣炒年糕',
     '減脂雞胸'
   ];
 
@@ -1879,13 +1901,730 @@ window.FRIDGE_DATA = (function () {
         { text: '轉小火倒入椰奶煮至微滾即關火，最後擠入新鮮檸檬汁拌勻上桌。', timerSeconds: 45 }
       ],
       tip: '蝦頭先煸炒再熬湯，免高湯塊也能做出濃郁橘紅蝦膏香氣的正宗冬蔭功！'
+    },
+
+    // ==================== 全新免顧火懶人料理：氣炸鍋／烤箱 (8) ====================
+    {
+      id: 'af-garlic-chicken',
+      name: '氣炸椒鹽蒜香雞腿塊',
+      subtitle: '免顧火 12 分鐘逼出酥脆雞皮，蒜香椒鹽像鹹酥雞卻更清爽',
+      cuisine: 'taiwanese',
+      cuisineLabel: '台式料理',
+      appliances: ['airfryer'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/af-garlic-chicken.jpg',
+      time: 15,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 410, protein: 31, carbs: 6, fat: 28 },
+      ingredients: [
+        { id: 'chicken-thigh', amount: 300, unit: 'g' },
+        { id: 'garlic', amount: 6, unit: '瓣' },
+        { id: 'soy-sauce', amount: 1.5, unit: '大匙' }
+      ],
+      pantry: ['米酒 1 大匙', '白胡椒鹽 1/2 小匙', '五香粉 少許'],
+      steps: [
+        { text: '去骨雞腿肉切適口大塊，與拍扁帶皮蒜瓣、醬油、米酒與胡椒鹽抓勻靜置 5 分鐘。', timerSeconds: 300 },
+        { text: '雞皮朝上平鋪進氣炸籃，設定 185°C 氣炸 12 分鐘（第 8 分鐘順手翻面更均勻）。', timerSeconds: 720 },
+        { text: '出爐撒上少許椒鹽或九層塔葉即可香酥上桌。', timerSeconds: 0 }
+      ],
+      tip: '氣炸鍋不用預熱，底層墊烘焙紙連鍋子都不用洗！'
+    },
+    {
+      id: 'af-paper-salmon',
+      name: '氣炸紙包檸檬香草鮭魚',
+      subtitle: '烘焙紙一包到底鎖住鮮甜魚汁與鮮蔬，零油煙免洗鍋',
+      cuisine: 'lowfat',
+      cuisineLabel: '減脂餐',
+      appliances: ['airfryer'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/af-paper-salmon.jpg',
+      time: 15,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 385, protein: 33, carbs: 9, fat: 24 },
+      ingredients: [
+        { id: 'salmon', amount: 160, unit: 'g' },
+        { id: 'zucchini', amount: 80, unit: 'g' },
+        { id: 'shimeji', amount: 60, unit: 'g' },
+        { id: 'lemon', amount: 0.5, unit: '顆' },
+        { id: 'butter', amount: 8, unit: 'g' }
+      ],
+      pantry: ['海鹽 1/4 小匙', '黑胡椒 適量', '義式香料 少許'],
+      steps: [
+        { text: '鋪一張大烘焙紙，底層放櫛瓜片與鴻喜菇，擺上鮭魚片、檸檬片與一小角奶油。', timerSeconds: 0 },
+        { text: '撒海鹽、黑胡椒與香料後將烘焙紙兩端像糖果般捲緊封口。', timerSeconds: 0 },
+        { text: '氣炸鍋或烤箱 180°C 烘烤 12 分鐘，直接連紙端上桌打開即享。', timerSeconds: 720 }
+      ],
+      tip: '紙包蒸烤能讓鮭魚保持水嫩不乾柴，打開紙包瞬間檸檬奶油香氣四溢。'
+    },
+    {
+      id: 'af-parmesan-broccoli',
+      name: '氣炸帕瑪森蒜香青花菜',
+      subtitle: '焦香微脆花蕾裹滿起司蒜香，12 分鐘完成配菜神器',
+      cuisine: 'italian',
+      cuisineLabel: '義式料理',
+      appliances: ['airfryer'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/af-parmesan-broccoli.jpg',
+      time: 12,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 195, protein: 11, carbs: 12, fat: 12 },
+      ingredients: [
+        { id: 'broccoli', amount: 240, unit: 'g' },
+        { id: 'parmesan', amount: 30, unit: 'g' },
+        { id: 'garlic', amount: 3, unit: '瓣' },
+        { id: 'olive-oil', amount: 1, unit: '大匙' }
+      ],
+      pantry: ['鹽 1/4 小匙', '黑胡椒 適量'],
+      steps: [
+        { text: '青花菜切小朵洗淨徹底甩乾水分，拌入橄欖油、蒜末、鹽與黑胡椒。', timerSeconds: 0 },
+        { text: '氣炸鍋 180°C 氣炸 8 分鐘至邊緣微焦翠綠。', timerSeconds: 480 },
+        { text: '撒上滿滿帕瑪森起司再氣炸 2 分鐘至金黃融化即可盛盤。', timerSeconds: 120 }
+      ],
+      tip: '青花菜表面務必擦乾再拌油，氣炸出來才會外脆內甜不水爛。'
+    },
+    {
+      id: 'af-teriyaki-enoki-pork',
+      name: '氣炸照燒豬五花金針菇捲',
+      subtitle: '逼出多餘豬油酥香不膩口，免開火 14 分鐘上桌居酒屋名菜',
+      cuisine: 'japanese',
+      cuisineLabel: '日式料理',
+      appliances: ['airfryer'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/af-teriyaki-enoki-pork.jpg',
+      time: 14,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 330, protein: 19, carbs: 10, fat: 23 },
+      ingredients: [
+        { id: 'pork-belly', amount: 200, unit: 'g' },
+        { id: 'enoki', amount: 150, unit: 'g' },
+        { id: 'soy-sauce', amount: 1.5, unit: '大匙' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['味醂 1.5 大匙', '米酒 1 小匙', '白芝麻 少許'],
+      steps: [
+        { text: '金針菇去根分小束，以豬五花肉片緊緊捲起，收口朝下排入氣炸籃。', timerSeconds: 0 },
+        { text: '190°C 氣炸 8 分鐘逼出油脂，表面刷上醬油、味醂與米酒調勻的照燒醬。', timerSeconds: 480 },
+        { text: '再氣炸 3 分鐘焦糖上色，撒上白芝麻與蔥花完成。', timerSeconds: 180 }
+      ],
+      tip: '氣炸鍋能自動濾掉豬五花多餘油脂，吃起來香酥焦亮又少油煙！'
+    },
+    {
+      id: 'af-zucchini-king-oyster',
+      name: '氣炸焦香黑胡椒櫛瓜杏鮑菇',
+      subtitle: '免顧火逼出飽滿菇汁與清甜櫛瓜，12 分鐘零負擔減脂配菜',
+      cuisine: 'lowfat',
+      cuisineLabel: '減脂餐',
+      appliances: ['airfryer'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/af-zucchini-king-oyster.jpg',
+      time: 12,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 135, protein: 5, carbs: 13, fat: 7 },
+      ingredients: [
+        { id: 'zucchini', amount: 150, unit: 'g' },
+        { id: 'king-oyster', amount: 180, unit: 'g' },
+        { id: 'garlic', amount: 3, unit: '瓣' },
+        { id: 'olive-oil', amount: 1, unit: '大匙' }
+      ],
+      pantry: ['粗粒黑胡椒 1/2 小匙', '海鹽 1/4 小匙'],
+      steps: [
+        { text: '櫛瓜切 1 公分厚圓片、杏鮑菇切厚片表面輕劃格紋，拌入橄欖油、蒜末、海鹽與黑胡椒。', timerSeconds: 0 },
+        { text: '氣炸鍋 190°C 氣炸 10 分鐘至邊緣呈焦糖金黃色即可享用。', timerSeconds: 600 }
+      ],
+      tip: '切厚片氣炸能牢牢鎖住蔬果水分，咬下去還會微微噴汁！'
+    },
+    {
+      id: 'af-herb-chicken-breast',
+      name: '氣炸蒜香奶油迷迭香雞胸排',
+      subtitle: '高溫快烤封鎖肉汁完全不乾柴，健身減脂高蛋白零失敗首選',
+      cuisine: 'lowfat',
+      cuisineLabel: '減脂餐',
+      appliances: ['airfryer'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/af-herb-chicken-breast.jpg',
+      time: 15,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 295, protein: 42, carbs: 2, fat: 13 },
+      ingredients: [
+        { id: 'chicken-breast', amount: 200, unit: 'g' },
+        { id: 'garlic', amount: 3, unit: '瓣' },
+        { id: 'butter', amount: 10, unit: 'g' }
+      ],
+      pantry: ['義式綜合香料 1 小匙', '海鹽 1/3 小匙', '黑胡椒 適量'],
+      steps: [
+        { text: '雞胸肉厚處剖半拉平，抹上軟化奶油、蒜末、鹽、黑胡椒與香料靜置 3 分鐘。', timerSeconds: 180 },
+        { text: '氣炸鍋 185°C 氣炸 10 分鐘（第 6 分鐘翻面一次）。', timerSeconds: 600 },
+        { text: '出爐靜置 2 分鐘鎖住肉汁再斜切厚片擺盤。', timerSeconds: 120 }
+      ],
+      tip: '出爐一定要靜置 2 分鐘再下刀，肉汁完全不會流光，切面超水嫩！'
+    },
+    {
+      id: 'af-korean-cheese-chicken',
+      name: '氣炸韓式辣味起司雞腿塊',
+      subtitle: '香辣微甜嫩雞裹滿牽絲金黃起司，在家 15 分鐘吃出韓式酒館味',
+      cuisine: 'korean',
+      cuisineLabel: '韓式料理',
+      appliances: ['airfryer'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/af-korean-cheese-chicken.jpg',
+      time: 15,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 475, protein: 34, carbs: 14, fat: 31 },
+      ingredients: [
+        { id: 'chicken-thigh', amount: 300, unit: 'g' },
+        { id: 'cheese-slice', amount: 50, unit: 'g' },
+        { id: 'kimchi', amount: 60, unit: 'g' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['韓式辣醬 1.5 大匙', '糖 1 小匙', '米酒 1 大匙'],
+      steps: [
+        { text: '雞腿塊與韓式辣醬、泡菜汁、糖、米酒抓勻，鋪入墊有折邊烘焙紙的氣炸籃。', timerSeconds: 0 },
+        { text: '180°C 氣炸 11 分鐘至雞肉熟透微焦。', timerSeconds: 660 },
+        { text: '鋪上切小片泡菜與起司絲，再氣炸 2 分鐘至融化牽絲，撒蔥花趁熱開吃。', timerSeconds: 120 }
+      ],
+      tip: '烘焙紙四邊略折高承接醬汁與起司，出爐直接整張拎上盤完全免刷鍋！'
+    },
+    {
+      id: 'af-thai-chili-shrimp',
+      name: '氣炸泰式酸辣香酥鮮蝦',
+      subtitle: '鮮蝦高溫氣炸至彈牙脆甜，淋上泰式蒜辣檸檬魚露超開胃',
+      cuisine: 'thai',
+      cuisineLabel: '泰式料理',
+      appliances: ['airfryer'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/af-thai-chili-shrimp.jpg',
+      time: 12,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 210, protein: 26, carbs: 6, fat: 9 },
+      ingredients: [
+        { id: 'shrimp', amount: 240, unit: 'g' },
+        { id: 'lemon', amount: 1, unit: '顆' },
+        { id: 'garlic', amount: 4, unit: '瓣' },
+        { id: 'chili', amount: 1, unit: '根' },
+        { id: 'fish-sauce', amount: 1.5, unit: '大匙' }
+      ],
+      pantry: ['橄欖油 1 小匙', '糖 1/2 小匙', '海鹽 少許'],
+      steps: [
+        { text: '鮮蝦去殼開背去腸泥拌少許橄欖油與海鹽，平鋪進氣炸鍋 190°C 氣炸 6 分鐘至轉紅捲曲。', timerSeconds: 360 },
+        { text: '趁氣炸時將檸檬汁、魚露、蒜末、辣椒末與糖調成泰式酸辣醬。', timerSeconds: 0 },
+        { text: '鮮蝦出爐裝盤淋上醬汁拌勻即可開胃上桌。', timerSeconds: 0 }
+      ],
+      tip: '開背後氣炸不只能讓蝦身捲成漂亮弧度，也更容易吸附泰式檸檬魚露！'
+    },
+
+    // ==================== 全新免顧火懶人料理：電鍋／電子鍋 (8) ====================
+    {
+      id: 'rc-mushroom-chicken-rice',
+      name: '電鍋一鍋到底香菇雞炊飯',
+      subtitle: '白米吸飽雞汁與菇香，按下開關就能去休息的終極懶人飯',
+      cuisine: 'japanese',
+      cuisineLabel: '日式料理',
+      appliances: ['ricecooker'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/rc-mushroom-chicken-rice.jpg',
+      time: 25,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 530, protein: 30, carbs: 66, fat: 15 },
+      ingredients: [
+        { id: 'white-rice', amount: 220, unit: 'g（生米）' },
+        { id: 'chicken-thigh', amount: 220, unit: 'g' },
+        { id: 'shimeji', amount: 100, unit: 'g' },
+        { id: 'soy-sauce', amount: 2, unit: '大匙' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['味醂 1.5 大匙', '米酒 1 大匙', '清水 1.2 杯'],
+      steps: [
+        { text: '生米洗淨放入內鍋，加入醬油、味醂、米酒與清水拌勻。', timerSeconds: 0 },
+        { text: '表層均勻平鋪雞腿塊與鴻喜菇（不要攪拌下去以免米心受熱不均）。', timerSeconds: 0 },
+        { text: '按下煮飯鍵煮熟，跳起後不開蓋燜 5 分鐘，開蓋拌鬆撒蔥花即可開動。', timerSeconds: 300 }
+      ],
+      tip: '配料鋪在生米最上方蒸煮，每一粒米飯都能吸滿甘甜雞汁與菇香！'
+    },
+    {
+      id: 'rc-pork-steamed-egg',
+      name: '電鍋瓜仔肉燥滑蒸蛋',
+      subtitle: '布丁般零氣孔嫩滑蒸蛋＋鹹香肉燥，電鍋外鍋 1 杯水搞定',
+      cuisine: 'taiwanese',
+      cuisineLabel: '台式料理',
+      appliances: ['ricecooker'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/rc-pork-steamed-egg.jpg',
+      time: 18,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 295, protein: 22, carbs: 6, fat: 20 },
+      ingredients: [
+        { id: 'egg', amount: 3, unit: '顆' },
+        { id: 'ground-pork', amount: 130, unit: 'g' },
+        { id: 'soy-sauce', amount: 1.5, unit: '大匙' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['溫開水 240 ml', '米酒 1 小匙', '白胡椒 少許'],
+      steps: [
+        { text: '豬絞肉與醬油、米酒、白胡椒拌勻鋪在耐熱深碗底部。', timerSeconds: 0 },
+        { text: '雞蛋加 1.5 倍溫水輕輕打勻後過篩倒入碗中，撈除表面氣泡。', timerSeconds: 0 },
+        { text: '電鍋外鍋加 1 杯水，鍋蓋插一根筷子留小縫蒸 12 分鐘，跳起撒蔥花即完成。', timerSeconds: 720 }
+      ],
+      tip: '鍋蓋插一根筷子避免蒸氣過熱沸騰，蒸出來的蛋就能像布丁一樣零蜂窩！'
+    },
+    {
+      id: 'rc-whole-tomato-risotto',
+      name: '電鍋整顆番茄起司雞肉燉飯',
+      subtitle: '整顆牛番茄入鍋自然化開成鮮甜紅醬，拌入起司牽絲療癒',
+      cuisine: 'italian',
+      cuisineLabel: '義式料理',
+      appliances: ['ricecooker'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/rc-whole-tomato-risotto.jpg',
+      time: 25,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 495, protein: 28, carbs: 64, fat: 13 },
+      ingredients: [
+        { id: 'white-rice', amount: 220, unit: 'g（生米）' },
+        { id: 'tomato', amount: 2, unit: '顆' },
+        { id: 'chicken-breast', amount: 160, unit: 'g' },
+        { id: 'cheese-slice', amount: 40, unit: 'g' },
+        { id: 'garlic', amount: 3, unit: '瓣' },
+        { id: 'olive-oil', amount: 1, unit: '大匙' }
+      ],
+      pantry: ['鹽 1/2 小匙', '黑胡椒 適量', '清水 0.9 杯'],
+      steps: [
+        { text: '米洗淨加 0.9 倍清水、橄欖油、鹽、黑胡椒與蒜末拌勻。', timerSeconds: 0 },
+        { text: '中央擺入去蒂劃十字的整顆番茄，周圍鋪上雞胸小丁按下煮飯。', timerSeconds: 0 },
+        { text: '跳起後把軟爛番茄搗碎拌勻，撒入起司絲蓋鍋燜 3 分鐘融化即完成。', timerSeconds: 180 }
+      ],
+      tip: '因為番茄蒸煮會釋出大量茄汁，水量比平常煮飯少放約 15% 口感最濃稠剛好。'
+    },
+    {
+      id: 'rc-clam-ginger-soup',
+      name: '電鍋薑絲蛤蠣鮮湯',
+      subtitle: '免看火不怕煮過頭縮水，12 分鐘喝到鮮甜清澈海味熱湯',
+      cuisine: 'taiwanese',
+      cuisineLabel: '台式料理',
+      appliances: ['ricecooker'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/rc-clam-ginger-soup.jpg',
+      time: 12,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 110, protein: 16, carbs: 4, fat: 2 },
+      ingredients: [
+        { id: 'clams', amount: 350, unit: 'g' },
+        { id: 'ginger', amount: 15, unit: 'g' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['清水 550 ml', '米酒 1.5 大匙', '香油 數滴'],
+      steps: [
+        { text: '內鍋放入吐沙洗淨的蛤蠣、細薑絲、米酒與清水。', timerSeconds: 0 },
+        { text: '電鍋外鍋放半杯水按下開關煮約 8 分鐘至跳起，開蓋撒蔥花與香油即可。', timerSeconds: 480 }
+      ],
+      tip: '蛤蠣本身帶有天然海水鹹味，跳起試喝後若覺得不夠鹹再補一丁點鹽即可。'
+    },
+    {
+      id: 'rc-tofu-tilapia',
+      name: '電鍋清蒸破布子嫩豆腐鯛魚',
+      subtitle: '古早味甘甜醬汁滲透雪白嫩豆腐與無刺鯛魚，15 分鐘零失誤',
+      cuisine: 'taiwanese',
+      cuisineLabel: '台式料理',
+      appliances: ['ricecooker'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/rc-tofu-tilapia.jpg',
+      time: 15,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 255, protein: 30, carbs: 7, fat: 11 },
+      ingredients: [
+        { id: 'tilapia', amount: 240, unit: 'g' },
+        { id: 'silken-tofu', amount: 200, unit: 'g' },
+        { id: 'ginger', amount: 12, unit: 'g' },
+        { id: 'soy-sauce', amount: 1.5, unit: '大匙' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['米酒 1.5 大匙', '破布子 1 大匙（可略）', '香油 少許'],
+      steps: [
+        { text: '深盤底鋪上厚切嫩豆腐，上層疊放鯛魚片與薑絲，淋上醬油、米酒與破布子汁。', timerSeconds: 0 },
+        { text: '電鍋外鍋放 0.8 杯水按下開關蒸 10 分鐘，跳起擺上蔥絲燜 1 分鐘完成。', timerSeconds: 600 }
+      ],
+      tip: '嫩豆腐墊底會把魚肉蒸出來的鮮美湯汁全部吸飽，配白飯超下飯！'
+    },
+    {
+      id: 'rc-salmon-butter-rice',
+      name: '電鍋洋蔥鮭魚奶油炊飯',
+      subtitle: '北海道居酒屋人氣炊飯，跳起拌碎鮭魚與一塊奶油香氣炸裂',
+      cuisine: 'japanese',
+      cuisineLabel: '日式料理',
+      appliances: ['ricecooker'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/rc-salmon-butter-rice.jpg',
+      time: 25,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 565, protein: 28, carbs: 65, fat: 21 },
+      ingredients: [
+        { id: 'white-rice', amount: 220, unit: 'g（生米）' },
+        { id: 'salmon', amount: 180, unit: 'g' },
+        { id: 'onion', amount: 0.5, unit: '顆' },
+        { id: 'butter', amount: 15, unit: 'g' },
+        { id: 'soy-sauce', amount: 1.5, unit: '大匙' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['味醂 1 大匙', '米酒 1 大匙', '黑胡椒 適量'],
+      steps: [
+        { text: '生米洗淨加 1.1 倍清水、醬油、味醂與米酒拌勻，鋪上洋蔥絲與整塊抹微鹽的鮭魚。', timerSeconds: 0 },
+        { text: '按下煮飯鍵免顧火煮熟，跳起燜 5 分鐘。', timerSeconds: 300 },
+        { text: '開蓋挑去魚刺，趁熱放入奶油、黑胡椒與蔥花將鮭魚壓碎拌勻即完成。', timerSeconds: 0 }
+      ],
+      tip: '奶油等煮好跳起再趁熱融化拌入，奶香最濃郁又不會覺得油膩！'
+    },
+    {
+      id: 'rc-nikujaga-pork',
+      name: '電鍋鬆軟馬鈴薯燉豬肉',
+      subtitle: '免顧爐火也能燉出筷子一夾即化的甘甜馬鈴薯與軟嫩豬五花',
+      cuisine: 'japanese',
+      cuisineLabel: '日式料理',
+      appliances: ['ricecooker'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/rc-nikujaga-pork.jpg',
+      time: 25,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 410, protein: 20, carbs: 43, fat: 18 },
+      ingredients: [
+        { id: 'pork-belly', amount: 200, unit: 'g' },
+        { id: 'potato', amount: 2, unit: '顆' },
+        { id: 'carrot', amount: 0.5, unit: '根' },
+        { id: 'onion', amount: 0.5, unit: '顆' },
+        { id: 'soy-sauce', amount: 2.5, unit: '大匙' }
+      ],
+      pantry: ['味醂 2 大匙', '米酒 1.5 大匙', '糖 1 小匙', '清水 250 ml'],
+      steps: [
+        { text: '內鍋底層放馬鈴薯與紅蘿蔔滾刀塊，再鋪洋蔥瓣與豬五花肉片，淋入醬汁與清水。', timerSeconds: 0 },
+        { text: '外鍋放 1.5 杯水按下開關燉至跳起，續燜 5 分鐘讓馬鈴薯吸飽甘甜滷汁即可上桌。', timerSeconds: 300 }
+      ],
+      tip: '馬鈴薯放最底層、肉片放最上方，燉好時馬鈴薯最入味且保持完整不碎散。'
+    },
+    {
+      id: 'rc-kimchi-pork-stew',
+      name: '電鍋韓式泡菜豬五花燉豆腐',
+      subtitle: '全部食材放進內鍋按一鍵，18 分鐘端出滾燙濃郁韓式鍋物',
+      cuisine: 'korean',
+      cuisineLabel: '韓式料理',
+      appliances: ['ricecooker'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/rc-kimchi-pork-stew.jpg',
+      time: 18,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 360, protein: 23, carbs: 15, fat: 23 },
+      ingredients: [
+        { id: 'kimchi', amount: 180, unit: 'g' },
+        { id: 'pork-belly', amount: 160, unit: 'g' },
+        { id: 'silken-tofu', amount: 280, unit: 'g' },
+        { id: 'enoki', amount: 100, unit: 'g' },
+        { id: 'scallion', amount: 2, unit: '根' }
+      ],
+      pantry: ['清水 400 ml', '泡菜汁 3 大匙', '醬油 1 小匙'],
+      steps: [
+        { text: '內鍋依序放入泡菜、豬五花肉片、嫩豆腐大塊、金針菇、泡菜汁、醬油與清水。', timerSeconds: 0 },
+        { text: '電鍋外鍋加 1 杯水按下開關燉約 15 分鐘至跳起，撒蔥花即可趁熱開吃。', timerSeconds: 900 }
+      ],
+      tip: '電鍋蒸燉完全不怕湯汁撲鍋或燒乾，是懶人煮韓式泡菜鍋最安心的做法！'
+    },
+
+    // ==================== 全新免顧火懶人料理：微波爐 (8) ====================
+    {
+      id: 'mw-chawanmushi',
+      name: '微波 5 分鐘日式鮮蝦茶碗蒸',
+      subtitle: '免開火免洗蒸鍋，一個耐熱湯碗 5 分鐘完成細滑鮮甜茶碗蒸',
+      cuisine: 'japanese',
+      cuisineLabel: '日式料理',
+      appliances: ['microwave'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/mw-chawanmushi.jpg',
+      time: 8,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 185, protein: 21, carbs: 5, fat: 9 },
+      ingredients: [
+        { id: 'egg', amount: 2, unit: '顆' },
+        { id: 'shrimp', amount: 70, unit: 'g' },
+        { id: 'shimeji', amount: 40, unit: 'g' },
+        { id: 'soy-sauce', amount: 0.5, unit: '小匙' }
+      ],
+      pantry: ['溫水或高湯 180 ml', '味醂 1 小匙', '鹽 1/4 小匙'],
+      steps: [
+        { text: '耐熱碗中先放去殼鮮蝦與鴻喜菇；蛋液加溫水、醬油、味醂與鹽打勻過篩倒入。', timerSeconds: 0 },
+        { text: '封上耐熱保鮮膜戳 2 個小氣孔，以 500W 中弱火微波 4 分鐘至中心微晃成型即完成。', timerSeconds: 240 }
+      ],
+      tip: '微波蒸蛋的秘訣是「降瓦數 500W」，滑嫩程度完全不輸日式料理店！'
+    },
+    {
+      id: 'mw-garlic-butter-shrimp',
+      name: '微波蒜香奶油金針菇鮮蝦',
+      subtitle: '下班 8 分鐘極速熱菜，奶油蒜香浸透金針菇與彈牙鮮蝦',
+      cuisine: 'taiwanese',
+      cuisineLabel: '台式料理',
+      appliances: ['microwave'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/mw-garlic-butter-shrimp.jpg',
+      time: 8,
+      difficulty: '簡單',
+      baseServings: 2,
+      nutrition: { kcal: 220, protein: 22, carbs: 7, fat: 11 },
+      ingredients: [
+        { id: 'shrimp', amount: 180, unit: 'g' },
+        { id: 'enoki', amount: 120, unit: 'g' },
+        { id: 'butter', amount: 15, unit: 'g' },
+        { id: 'garlic', amount: 4, unit: '瓣' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['米酒 1 大匙', '鹽與黑胡椒 適量'],
+      steps: [
+        { text: '耐熱深盤底鋪洗淨剝散的金針菇，疊放去殼鮮蝦、蒜末、奶油、米酒與鹽。', timerSeconds: 0 },
+        { text: '加微波蓋以 700W 微波 4 分鐘至鮮蝦全紅捲曲，撒蔥花與黑胡椒拌勻開動。', timerSeconds: 240 }
+      ],
+      tip: '金針菇鋪在最底層會把鮮蝦與奶油釋出的精華鮮汁吸得滿滿的，超下飯！'
+    },
+    {
+      id: 'mw-kimchi-tofu-pot',
+      name: '微波 6 分鐘韓式泡菜嫩豆腐煲',
+      subtitle: '一人獨享暖胃韓式熱鍋，全部放進耐熱大碗 6 分鐘滾燙出爐',
+      cuisine: 'korean',
+      cuisineLabel: '韓式料理',
+      appliances: ['microwave'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/mw-kimchi-tofu-pot.jpg',
+      time: 10,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 315, protein: 22, carbs: 14, fat: 19 },
+      ingredients: [
+        { id: 'kimchi', amount: 100, unit: 'g' },
+        { id: 'silken-tofu', amount: 150, unit: 'g' },
+        { id: 'pork-belly', amount: 90, unit: 'g' },
+        { id: 'egg', amount: 1, unit: '顆' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['熱開水 200 ml', '泡菜汁 2 大匙', '醬油 1/2 小匙'],
+      steps: [
+        { text: '耐熱深湯碗放泡菜、豬肉片、嫩豆腐塊與 200ml 熱水、泡菜汁拌開。', timerSeconds: 0 },
+        { text: '打入一顆雞蛋並用牙籤輕刺蛋黃 2 下防爆，加蓋留縫 700W 微波 5 分半至肉全熟，撒蔥花享用。', timerSeconds: 330 }
+      ],
+      tip: '直接用熱開水入碗能縮短加熱時間，讓泡菜湯頭立刻滾燙入味！'
+    },
+    {
+      id: 'mw-thai-lemon-fish',
+      name: '微波 5 分鐘泰式酸辣清蒸鯛魚',
+      subtitle: '超低脂高蛋白免顧火，比電鍋更快 8 分鐘端出泰式餐廳菜',
+      cuisine: 'thai',
+      cuisineLabel: '泰式料理',
+      appliances: ['microwave'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/mw-thai-lemon-fish.jpg',
+      time: 8,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 195, protein: 32, carbs: 6, fat: 4 },
+      ingredients: [
+        { id: 'tilapia', amount: 180, unit: 'g' },
+        { id: 'lemon', amount: 1, unit: '顆' },
+        { id: 'garlic', amount: 4, unit: '瓣' },
+        { id: 'chili', amount: 1, unit: '根' },
+        { id: 'fish-sauce', amount: 1.5, unit: '大匙' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['糖 1/2 小匙', '米酒 1 大匙'],
+      steps: [
+        { text: '鯛魚片斜劃兩刀放耐熱深盤，淋米酒加蓋以 700W 微波 4 分鐘至魚肉雪白熟透，倒掉盤底腥水。', timerSeconds: 240 },
+        { text: '淋上檸檬汁、魚露、蒜末、辣椒與糖調勻的泰式酸辣醬，擺上檸檬片與蔥花即完成。', timerSeconds: 0 }
+      ],
+      tip: '微波後先倒掉魚肉滲出的湯水再淋泰式檸檬醬，鮮嫩完全無土味！'
+    },
+    {
+      id: 'mw-tomato-oat-porridge',
+      name: '微波 5 分鐘番茄滑蛋燕麥鹹粥',
+      subtitle: '減脂夜宵與快手早餐救星，一個大碗微波 5 分鐘暖胃高纖',
+      cuisine: 'lowfat',
+      cuisineLabel: '減脂餐',
+      appliances: ['microwave'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/mw-tomato-oat-porridge.jpg',
+      time: 8,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 295, protein: 15, carbs: 41, fat: 8 },
+      ingredients: [
+        { id: 'oats', amount: 50, unit: 'g' },
+        { id: 'tomato', amount: 1, unit: '顆' },
+        { id: 'egg', amount: 1, unit: '顆' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['熱開水 300 ml', '鹽 1/3 小匙', '白胡椒粉 適量'],
+      steps: [
+        { text: '深湯碗放燕麥片、切小丁番茄、鹽與 300ml 熱水，700W 微波 3 分鐘至濃稠。', timerSeconds: 180 },
+        { text: '取出繞圈淋入打散蛋液輕拌，再微波 1 分半至滑嫩蛋花成型，撒黑胡椒與蔥花享用。', timerSeconds: 90 }
+      ],
+      tip: '使用容量較大的深湯碗能避免燕麥加熱時滾沸溢出。'
+    },
+    {
+      id: 'mw-pesto-chicken-pasta',
+      name: '微波蒜香起司青醬嫩雞拌麵',
+      subtitle: '免顧湯鍋，細直麵搭青醬嫩雞 10 分鐘完成濃郁義式餐點',
+      cuisine: 'italian',
+      cuisineLabel: '義式料理',
+      appliances: ['microwave'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/mw-pesto-chicken-pasta.jpg',
+      time: 10,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 540, protein: 32, carbs: 58, fat: 20 },
+      ingredients: [
+        { id: 'pasta', amount: 100, unit: 'g' },
+        { id: 'pesto', amount: 2, unit: '大匙' },
+        { id: 'chicken-breast', amount: 120, unit: 'g' },
+        { id: 'cheese-slice', amount: 20, unit: 'g' },
+        { id: 'garlic', amount: 2, unit: '瓣' }
+      ],
+      pantry: ['熱開水 300 ml', '鹽 1/3 小匙', '黑胡椒 適量'],
+      steps: [
+        { text: '耐熱大碗放折半的細義大利麵、雞胸小丁、蒜末、鹽與 300ml 熱水，加蓋留縫 700W 微波 7 分鐘（中途拌一次）。', timerSeconds: 420 },
+        { text: '保留約 2 大匙麵湯，趁熱拌入義式青醬與起司乳化裹勻即可開動。', timerSeconds: 0 }
+      ],
+      tip: '選用細直麵（No.3 或天使麵）搭熱水入碗，微波一次就能同時煮熟麵與雞丁！'
+    },
+    {
+      id: 'mw-gyudon-bowl',
+      name: '微波和風洋蔥壽喜燒牛肉碗',
+      subtitle: '下班 8 分鐘神還原吉野家風牛丼，免開火直接淋在熱白飯上',
+      cuisine: 'japanese',
+      cuisineLabel: '日式料理',
+      appliances: ['microwave'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/mw-gyudon-bowl.jpg',
+      time: 8,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 575, protein: 25, carbs: 64, fat: 23 },
+      ingredients: [
+        { id: 'beef-slices', amount: 130, unit: 'g' },
+        { id: 'onion', amount: 0.5, unit: '顆' },
+        { id: 'white-rice', amount: 180, unit: 'g' },
+        { id: 'soy-sauce', amount: 1.5, unit: '大匙' },
+        { id: 'scallion', amount: 1, unit: '根' }
+      ],
+      pantry: ['味醂 1.5 大匙', '米酒 1 大匙', '糖 1/2 小匙', '開水 60 ml'],
+      steps: [
+        { text: '耐熱碗鋪洋蔥薄絲、淋上醬油、味醂、米酒、糖與水，上層攤平牛肉片。', timerSeconds: 0 },
+        { text: '加蓋留縫 700W 微波 3 分鐘，取出撥散牛肉片再微波 2 分鐘，鋪在熱飯上撒蔥花完成。', timerSeconds: 300 }
+      ],
+      tip: '洋蔥切越薄越容易在 5 分鐘內微波到透明甘甜入味！'
+    },
+    {
+      id: 'mw-thai-coconut-curry',
+      name: '微波 6 分鐘泰式椰香咖哩雞胸',
+      subtitle: '濃郁椰奶與辛香醬汁嫩煮雞胸丁，完全不柴 10 分鐘異國饗宴',
+      cuisine: 'thai',
+      cuisineLabel: '泰式料理',
+      appliances: ['microwave'],
+      onePot: true,
+      handsFree: true,
+      img: './assets/dishes/mw-thai-coconut-curry.jpg',
+      time: 10,
+      difficulty: '簡單',
+      baseServings: 1,
+      nutrition: { kcal: 465, protein: 32, carbs: 46, fat: 17 },
+      ingredients: [
+        { id: 'chicken-breast', amount: 150, unit: 'g' },
+        { id: 'coconut-milk', amount: 120, unit: 'ml' },
+        { id: 'shimeji', amount: 60, unit: 'g' },
+        { id: 'fish-sauce', amount: 1, unit: '大匙' },
+        { id: 'white-rice', amount: 160, unit: 'g' }
+      ],
+      pantry: ['綠咖哩醬或咖哩粉 1 大匙', '糖 1/2 小匙'],
+      steps: [
+        { text: '耐熱深碗拌勻椰奶、咖哩醬、魚露與糖，放入雞胸小丁與鴻喜菇浸泡拌勻。', timerSeconds: 0 },
+        { text: '加蓋留縫 700W 微波 3 分鐘取出翻拌，再微波 2 分半至雞肉熟透微稠，淋熱白飯享用。', timerSeconds: 330 }
+      ],
+      tip: '椰奶油脂能在微波時溫柔包覆雞胸丁，出爐依然嫩口多汁不乾澀。'
     }
   ];
+
+  // Enrich existing recipes with accurate appliance, onePot, and handsFree metadata
+  const EXISTING_META = {
+    'lowfat-steamed-tilapia-ginger': { appliances: ['ricecooker', 'stove'], onePot: true, handsFree: true },
+    'lowfat-sweet-potato-chicken-plate': { appliances: ['airfryer', 'stove'], onePot: false, handsFree: false },
+    'lowfat-grilled-mackerel-plate': { appliances: ['airfryer', 'stove'], onePot: false, handsFree: false },
+    'it-baked-broccoli-cheese': { appliances: ['airfryer', 'stove'], onePot: false, handsFree: false },
+    'jp-saba-shioyaki': { appliances: ['airfryer', 'stove'], onePot: true, handsFree: true },
+    'th-steamed-lemon-fish': { appliances: ['ricecooker', 'stove'], onePot: true, handsFree: true },
+    'tw-mapo-tofu': { appliances: ['stove'], onePot: false, handsFree: false },
+    'tw-three-cup-squid': { appliances: ['stove'], onePot: false, handsFree: false },
+    'tw-basil-eggplant': { appliances: ['stove'], onePot: false, handsFree: false },
+    'jp-miso-ramen': { appliances: ['stove'], onePot: false, handsFree: false },
+    'it-vongole-pasta': { appliances: ['stove'], onePot: false, handsFree: false },
+    'it-carbonara': { appliances: ['stove'], onePot: false, handsFree: false },
+    'it-tomato-shrimp-pasta': { appliances: ['stove'], onePot: false, handsFree: false },
+    'it-aglio-olio-mushroom': { appliances: ['stove'], onePot: false, handsFree: false },
+    'it-pesto-chicken-pasta': { appliances: ['stove'], onePot: false, handsFree: false },
+    'it-pesto-seafood-pasta': { appliances: ['stove'], onePot: false, handsFree: false },
+    'it-bolognese-pasta': { appliances: ['stove'], onePot: false, handsFree: false },
+    'it-garlic-zucchini-shrimp-pasta': { appliances: ['stove'], onePot: false, handsFree: false }
+  };
+
+  RECIPES.forEach((r) => {
+    const meta = EXISTING_META[r.id];
+    if (!Array.isArray(r.appliances)) {
+      r.appliances = meta ? meta.appliances : ['stove'];
+    }
+    if (typeof r.onePot !== 'boolean') {
+      r.onePot = meta ? meta.onePot : true;
+    }
+    if (typeof r.handsFree !== 'boolean') {
+      r.handsFree = meta ? meta.handsFree : false;
+    }
+  });
 
   return {
     INGREDIENT_CATEGORIES,
     DEFAULT_INGREDIENTS,
     CUISINE_FILTERS,
+    APPLIANCE_FILTERS,
+    APPLIANCE_LABELS,
+    QUICK_FILTERS,
     QUICK_SEARCH_TAGS,
     RECIPES
   };

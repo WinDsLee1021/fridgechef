@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fridgechef-cache-v3.2';
+const CACHE_NAME = 'fridgechef-cache-v4.0';
 const CORE_ASSETS = [
   './',
   './index.html',

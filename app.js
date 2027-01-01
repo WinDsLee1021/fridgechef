@@ -13,9 +13,20 @@
     INGREDIENT_CATEGORIES,
     DEFAULT_INGREDIENTS,
     CUISINE_FILTERS,
+    APPLIANCE_FILTERS,
+    APPLIANCE_LABELS,
+    QUICK_FILTERS,
     QUICK_SEARCH_TAGS,
     RECIPES
   } = window.FRIDGE_DATA;
+
+  const APPLIANCE_ICONS = {
+    all: '',
+    stove: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="12" r="6"></circle><path d="M16 12h6"></path></svg>',
+    airfryer: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"></rect><line x1="5" y1="12" x2="19" y2="12"></line><line x1="10" y1="16" x2="14" y2="16"></line></svg>',
+    ricecooker: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5z"></path><path d="M6 11a6 6 0 0 1 12 0"></path><line x1="10" y1="5" x2="14" y2="5"></line></svg>',
+    microwave: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><rect x="5" y="8" width="10" height="8" rx="1"></rect><circle cx="18.5" cy="9.5" r="0.8" fill="currentColor"></circle><circle cx="18.5" cy="13.5" r="0.8" fill="currentColor"></circle></svg>'
+  };
 
   const STORAGE_KEYS = {
     selected: 'fridgechef_v2_selected',
@@ -30,8 +41,12 @@
     ingCategory: 'all',
     ingSearch: '',
     suggestCuisine: 'all',
+    suggestAppliance: 'all',
+    suggestQuick: new Set(),
     exploreSubtab: 'search',
     exploreCuisine: 'all',
+    exploreAppliance: 'all',
+    exploreQuick: new Set(),
     recipeSearch: '',
     selectedIds: new Set(loadJSON(STORAGE_KEYS.selected, [])),
     customIngredients: loadJSON(STORAGE_KEYS.customIngs, []),
@@ -226,9 +241,36 @@
     };
   }
 
-  function getRankedMatches(cuisineFilter) {
-    const list = RECIPES.filter((r) => cuisineFilter === 'all' || r.cuisine === cuisineFilter)
-      .map(evaluateRecipe);
+  function matchesQuickAndAppliance(recipe, applianceFilter, quickSet) {
+    if (applianceFilter && applianceFilter !== 'all') {
+      if (!Array.isArray(recipe.appliances) || !recipe.appliances.includes(applianceFilter)) {
+        return false;
+      }
+    }
+    if (quickSet && quickSet.size > 0) {
+      if (quickSet.has('time15') && recipe.time > 15) return false;
+      if (quickSet.has('time20') && recipe.time > 20) return false;
+      if (quickSet.has('onepot') && !recipe.onePot) return false;
+      if (quickSet.has('handsfree') && !recipe.handsFree) return false;
+    }
+    return true;
+  }
+
+  function toggleQuickFilterSet(quickSet, filterId) {
+    if (quickSet.has(filterId)) {
+      quickSet.delete(filterId);
+    } else {
+      if (filterId === 'time15') quickSet.delete('time20');
+      if (filterId === 'time20') quickSet.delete('time15');
+      quickSet.add(filterId);
+    }
+  }
+
+  function getRankedMatches(cuisineFilter, applianceFilter, quickSet) {
+    const list = RECIPES.filter((r) => {
+      if (cuisineFilter !== 'all' && r.cuisine !== cuisineFilter) return false;
+      return matchesQuickAndAppliance(r, applianceFilter, quickSet);
+    }).map(evaluateRecipe);
 
     list.sort((a, b) => {
       if (b.percent !== a.percent) return b.percent - a.percent;
@@ -539,6 +581,52 @@
     });
   }
 
+  function renderApplianceBar(containerId, currentValue, onChange, countMap) {
+    const bar = document.getElementById(containerId);
+    if (!bar) return;
+    bar.innerHTML = APPLIANCE_FILTERS.map((a) => {
+      const isActive = currentValue === a.id;
+      const suffix = countMap && typeof countMap[a.id] === 'number' ? ` (${countMap[a.id]})` : '';
+      const icon = APPLIANCE_ICONS[a.id] || '';
+      return `<button type="button" class="chip-btn ${isActive ? 'is-active' : ''}" aria-pressed="${isActive ? 'true' : 'false'}" data-appliance="${a.id}">${icon}<span>${escapeHTML(a.label + suffix)}</span></button>`;
+    }).join('');
+    bar.querySelectorAll('.chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => onChange(btn.dataset.appliance));
+    });
+  }
+
+  function renderQuickBar(containerId, activeSet, onToggle) {
+    const bar = document.getElementById(containerId);
+    if (!bar) return;
+    bar.innerHTML = QUICK_FILTERS.map((q) => {
+      const isOn = activeSet.has(q.id);
+      const checkSvg = isOn
+        ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+        : '';
+      return `<button type="button" class="chip-btn ${isOn ? 'is-quick-on' : ''}" aria-pressed="${isOn ? 'true' : 'false'}" data-quick="${q.id}">${checkSvg}<span>${escapeHTML(q.label)}</span></button>`;
+    }).join('');
+    bar.querySelectorAll('.chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => onToggle(btn.dataset.quick));
+    });
+  }
+
+  function buildRecipeAttributeTagsHTML(recipe) {
+    const tags = [];
+    const apps = Array.isArray(recipe.appliances) ? recipe.appliances : ['stove'];
+    apps.forEach((a) => {
+      const lbl = APPLIANCE_LABELS[a] || a;
+      const icon = APPLIANCE_ICONS[a] || '';
+      tags.push(`<span class="recipe-attr-tag is-appliance">${icon}<span>${escapeHTML(lbl)}</span></span>`);
+    });
+    if (recipe.handsFree) {
+      tags.push('<span class="recipe-attr-tag is-handsfree">免顧火</span>');
+    }
+    if (recipe.onePot) {
+      tags.push('<span class="recipe-attr-tag is-onepot">一鍋到底</span>');
+    }
+    return tags.join('');
+  }
+
   function syncQuickTagActiveState() {
     const bar = document.getElementById('quickTagsBar');
     if (!bar) return;
@@ -561,6 +649,8 @@
         input.value = btn.dataset.q;
         state.recipeSearch = btn.dataset.q;
         state.exploreCuisine = 'all';
+        state.exploreAppliance = 'all';
+        state.exploreQuick.clear();
         document.getElementById('recipeSearchClear').classList.add('is-visible');
         syncQuickTagActiveState();
         renderExploreTab();
@@ -617,6 +707,7 @@
         <div class="recipe-body">
           <h3 class="recipe-title">${escapeHTML(recipe.name)}</h3>
           <p class="recipe-sub">${escapeHTML(recipe.subtitle)}</p>
+          <div class="recipe-tags-row">${buildRecipeAttributeTagsHTML(recipe)}</div>
           <div class="recipe-meta-row">
             <span class="recipe-meta-item">${recipe.time} 分鐘</span>
             <span class="recipe-meta-item">${escapeHTML(recipe.difficulty)}</span>
@@ -653,12 +744,10 @@
   function renderSuggestTab() {
     const container = document.getElementById('suggestContainer');
     const summaryEl = document.getElementById('suggestSummary');
+    const filterPanel = document.getElementById('suggestFilterPanel');
 
     if (state.selectedIds.size === 0) {
-      renderCuisineBar('suggestCuisineBar', state.suggestCuisine, (val) => {
-        state.suggestCuisine = val;
-        renderSuggestTab();
-      });
+      if (filterPanel) filterPanel.style.display = 'none';
       summaryEl.textContent = '請先至「選食材」勾選您冰箱現有的食材';
       container.innerHTML = `
         <div class="empty-box">
@@ -677,21 +766,37 @@
       return;
     }
 
-    // Compute per-cuisine cookable counts (exact + almost) for instant visibility
-    const allEvaluated = RECIPES.map(evaluateRecipe);
+    if (filterPanel) filterPanel.style.display = 'flex';
+
+    // Compute cookable pool (exact + almost) for dynamic cross-filter counts
+    const allCookable = RECIPES.map(evaluateRecipe).filter(
+      (item) => item.missingCount === 0 || (item.missingCount <= 2 && item.matchedCount > 0)
+    );
+
     const cuisineCounts = { all: 0 };
-    for (const c of CUISINE_FILTERS) {
+    CUISINE_FILTERS.forEach((c) => {
       if (c.id !== 'all') cuisineCounts[c.id] = 0;
-    }
-    for (const item of allEvaluated) {
-      const isCookable = item.missingCount === 0 || (item.missingCount <= 2 && item.matchedCount > 0);
-      if (isCookable) {
-        cuisineCounts.all++;
-        if (typeof cuisineCounts[item.recipe.cuisine] === 'number') {
-          cuisineCounts[item.recipe.cuisine]++;
-        }
+    });
+    allCookable.forEach((item) => {
+      if (!matchesQuickAndAppliance(item.recipe, state.suggestAppliance, state.suggestQuick)) return;
+      cuisineCounts.all++;
+      if (typeof cuisineCounts[item.recipe.cuisine] === 'number') {
+        cuisineCounts[item.recipe.cuisine]++;
       }
-    }
+    });
+
+    const applianceCounts = { all: 0 };
+    APPLIANCE_FILTERS.forEach((a) => {
+      if (a.id !== 'all') applianceCounts[a.id] = 0;
+    });
+    allCookable.forEach((item) => {
+      if (state.suggestCuisine !== 'all' && item.recipe.cuisine !== state.suggestCuisine) return;
+      if (!matchesQuickAndAppliance(item.recipe, 'all', state.suggestQuick)) return;
+      applianceCounts.all++;
+      (item.recipe.appliances || ['stove']).forEach((a) => {
+        if (typeof applianceCounts[a] === 'number') applianceCounts[a]++;
+      });
+    });
 
     renderCuisineBar(
       'suggestCuisineBar',
@@ -702,24 +807,48 @@
       },
       cuisineCounts
     );
+    renderApplianceBar(
+      'suggestApplianceBar',
+      state.suggestAppliance,
+      (val) => {
+        state.suggestAppliance = val;
+        renderSuggestTab();
+      },
+      applianceCounts
+    );
+    renderQuickBar('suggestQuickBar', state.suggestQuick, (qId) => {
+      toggleQuickFilterSet(state.suggestQuick, qId);
+      renderSuggestTab();
+    });
 
-    const ranked = getRankedMatches(state.suggestCuisine);
+    const ranked = getRankedMatches(state.suggestCuisine, state.suggestAppliance, state.suggestQuick);
     const exact = ranked.filter((x) => x.missingCount === 0);
     const almost = ranked.filter((x) => x.missingCount >= 1 && x.missingCount <= 2 && x.matchedCount > 0);
     const partial = ranked.filter((x) => x.missingCount > 2 && x.matchedCount > 0).slice(0, 8);
+
+    const hasFilter =
+      state.suggestCuisine !== 'all' || state.suggestAppliance !== 'all' || state.suggestQuick.size > 0;
+    const noteEl = document.getElementById('suggestFilterNote');
+    const resetBtn = document.getElementById('suggestResetFilterBtn');
+    if (noteEl) {
+      noteEl.textContent = `目前條件符合 ${exact.length + almost.length} 道推薦料理（${exact.length} 道現有即可做）`;
+    }
+    if (resetBtn) resetBtn.style.display = hasFilter ? 'inline-flex' : 'none';
 
     summaryEl.textContent = `已依據 ${state.selectedIds.size} 項現有食材完成配對`;
 
     if (exact.length === 0 && almost.length === 0 && partial.length === 0) {
       container.innerHTML = `
         <div class="empty-box">
-          <h3>目前菜系暫無高度配對食譜</h3>
-          <p>可以切換為「全部菜系」，或再多勾選 1～2 項常見食材（如雞蛋、大蒜、醬油）</p>
-          <button type="button" class="primary-btn" id="resetCuisineBtn">查看全部菜系</button>
+          <h3>目前條件暫無符合的配對食譜</h3>
+          <p>可以重設菜系、廚具或快手條件，或再多勾選 1～2 項常見食材</p>
+          <button type="button" class="primary-btn" id="resetSuggestAllBtn">重設全部篩選</button>
         </div>
       `;
-      document.getElementById('resetCuisineBtn').addEventListener('click', () => {
+      document.getElementById('resetSuggestAllBtn').addEventListener('click', () => {
         state.suggestCuisine = 'all';
+        state.suggestAppliance = 'all';
+        state.suggestQuick.clear();
         renderSuggestTab();
       });
       return;
@@ -807,40 +936,118 @@
 
     controls.style.display = 'block';
     syncQuickTagActiveState();
-    renderCuisineBar('exploreCuisineBar', state.exploreCuisine, (val) => {
-      state.exploreCuisine = val;
-      renderExploreTab();
-    });
 
     const q = normalizeQuery(state.recipeSearch);
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-    const filtered = RECIPES.filter((r) => {
-      if (state.exploreCuisine !== 'all' && r.cuisine !== state.exploreCuisine) return false;
+    const matchesSearch = (r) => {
       if (!q) return true;
       const ingText = r.ingredients.map((i) => getIngredientName(i.id)).join(' ');
-      const haystack = normalizeQuery(`${r.name} ${r.subtitle} ${r.cuisineLabel} ${ingText}`);
-      // 1) Direct substring or space-separated token match
+      const appText = (r.appliances || ['stove']).map((a) => APPLIANCE_LABELS[a] || a).join(' ');
+      const attrText = `${r.handsFree ? '免顧火' : ''} ${r.onePot ? '一鍋到底' : ''}`;
+      const haystack = normalizeQuery(`${r.name} ${r.subtitle} ${r.cuisineLabel} ${appText} ${attrText} ${ingText}`);
       if (tokens.every((t) => haystack.includes(t))) return true;
-      // 2) Smart Chinese character-set match (e.g. "青醬義大利麵" -> "羅勒青醬嫩雞義大利麵", "泡菜炒飯" -> "韓式泡菜豬五花炒飯")
       const compact = q.replace(/\s+/g, '');
       if (compact.length >= 2) {
         return Array.from(compact).every((ch) => haystack.includes(ch));
       }
       return false;
-    }).map(evaluateRecipe);
+    };
+
+    const searchPool = RECIPES.filter(matchesSearch);
+
+    const cuisineCounts = { all: 0 };
+    CUISINE_FILTERS.forEach((c) => {
+      if (c.id !== 'all') cuisineCounts[c.id] = 0;
+    });
+    searchPool.forEach((r) => {
+      if (!matchesQuickAndAppliance(r, state.exploreAppliance, state.exploreQuick)) return;
+      cuisineCounts.all++;
+      if (typeof cuisineCounts[r.cuisine] === 'number') cuisineCounts[r.cuisine]++;
+    });
+
+    const applianceCounts = { all: 0 };
+    APPLIANCE_FILTERS.forEach((a) => {
+      if (a.id !== 'all') applianceCounts[a.id] = 0;
+    });
+    searchPool.forEach((r) => {
+      if (state.exploreCuisine !== 'all' && r.cuisine !== state.exploreCuisine) return;
+      if (!matchesQuickAndAppliance(r, 'all', state.exploreQuick)) return;
+      applianceCounts.all++;
+      (r.appliances || ['stove']).forEach((a) => {
+        if (typeof applianceCounts[a] === 'number') applianceCounts[a]++;
+      });
+    });
+
+    renderCuisineBar(
+      'exploreCuisineBar',
+      state.exploreCuisine,
+      (val) => {
+        state.exploreCuisine = val;
+        renderExploreTab();
+      },
+      cuisineCounts
+    );
+    renderApplianceBar(
+      'exploreApplianceBar',
+      state.exploreAppliance,
+      (val) => {
+        state.exploreAppliance = val;
+        renderExploreTab();
+      },
+      applianceCounts
+    );
+    renderQuickBar('exploreQuickBar', state.exploreQuick, (qId) => {
+      toggleQuickFilterSet(state.exploreQuick, qId);
+      renderExploreTab();
+    });
+
+    const filtered = searchPool
+      .filter((r) => {
+        if (state.exploreCuisine !== 'all' && r.cuisine !== state.exploreCuisine) return false;
+        return matchesQuickAndAppliance(r, state.exploreAppliance, state.exploreQuick);
+      })
+      .map(evaluateRecipe);
+
+    const hasExploreFilter =
+      state.exploreCuisine !== 'all' ||
+      state.exploreAppliance !== 'all' ||
+      state.exploreQuick.size > 0 ||
+      state.recipeSearch.trim().length > 0;
+    const exploreNote = document.getElementById('exploreFilterNote');
+    const exploreReset = document.getElementById('exploreResetFilterBtn');
+    if (exploreNote) {
+      exploreNote.textContent = `符合條件共 ${filtered.length} 道料理（全站共 ${RECIPES.length} 道）`;
+    }
+    if (exploreReset) exploreReset.style.display = hasExploreFilter ? 'inline-flex' : 'none';
 
     if (filtered.length === 0) {
+      const label = state.recipeSearch.trim() ? `「${escapeHTML(state.recipeSearch)}」與所選條件` : '目前所選條件組合';
       container.innerHTML = `
         <div class="empty-box">
-          <h3>找不到符合「${escapeHTML(state.recipeSearch)}」的食譜</h3>
-          <p>試試看搜尋其他菜名、食材或切換為「全部菜系」</p>
+          <h3>找不到符合${label}的食譜</h3>
+          <p>試試看放寬時間、切換其他廚具或重設全部篩選</p>
+          <button type="button" class="primary-btn" id="emptyResetExploreBtn">重設全部篩選</button>
         </div>
       `;
+      document.getElementById('emptyResetExploreBtn').addEventListener('click', resetExploreFilters);
       return;
     }
 
     container.innerHTML = `<div class="recipe-grid">${filtered.map((item) => buildRecipeCardHTML(item, state.selectedIds.size > 0)).join('')}</div>`;
     bindRecipeCardEvents(container);
+  }
+
+  function resetExploreFilters() {
+    state.exploreCuisine = 'all';
+    state.exploreAppliance = 'all';
+    state.exploreQuick.clear();
+    state.recipeSearch = '';
+    const recInput = document.getElementById('recipeSearchInput');
+    const recClear = document.getElementById('recipeSearchClear');
+    if (recInput) recInput.value = '';
+    if (recClear) recClear.classList.remove('is-visible');
+    syncQuickTagActiveState();
+    renderExploreTab();
   }
 
   function toggleSavedRecipe(recipeId) {
@@ -948,7 +1155,10 @@
       <div class="detail-content">
         <div class="detail-title-row">
           <div>
-            <span class="cuisine-badge" style="background:var(--sage-soft);color:var(--sage-dark);display:inline-block;margin-bottom:8px;">${escapeHTML(recipe.cuisineLabel)} · ${recipe.time} 分鐘 · ${escapeHTML(recipe.difficulty)}</span>
+            <div class="detail-badges-row">
+              <span class="cuisine-badge" style="background:var(--sage-soft);color:var(--sage-dark);">${escapeHTML(recipe.cuisineLabel)} · ${recipe.time} 分鐘 · ${escapeHTML(recipe.difficulty)}</span>
+              ${buildRecipeAttributeTagsHTML(recipe)}
+            </div>
             <h2 class="detail-title" id="detailTitle">${escapeHTML(recipe.name)}</h2>
           </div>
           <button type="button" class="icon-pill-btn" id="detailFavBtn" aria-pressed="${isSaved ? 'true' : 'false'}" style="flex-shrink:0;">
@@ -1593,6 +1803,21 @@
         tickTimer();
       }
     });
+
+    // Filter Panel Reset Buttons
+    const suggestResetBtn = document.getElementById('suggestResetFilterBtn');
+    if (suggestResetBtn) {
+      suggestResetBtn.addEventListener('click', () => {
+        state.suggestCuisine = 'all';
+        state.suggestAppliance = 'all';
+        state.suggestQuick.clear();
+        renderSuggestTab();
+      });
+    }
+    const exploreResetBtn = document.getElementById('exploreResetFilterBtn');
+    if (exploreResetBtn) {
+      exploreResetBtn.addEventListener('click', resetExploreFilters);
+    }
 
     // Warm Cache
     document.getElementById('warmCacheBtn').addEventListener('click', warmAllImagesCache);

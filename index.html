@@ -53,7 +53,7 @@
           </div>
           <div>
             <div class="brand-title">鮮煮 FridgeChef</div>
-            <div class="brand-sub">智慧食材配對 · 66 食材 · 63 道多國食譜</div>
+            <div class="brand-sub">智慧食材配對 · 66 食材 · 87 道多國食譜</div>
           </div>
         </div>
         <div class="header-actions">
@@ -146,7 +146,24 @@
           </div>
         </div>
 
-        <div class="chips-scroll" id="suggestCuisineBar"></div>
+        <div class="filter-panel" id="suggestFilterPanel" style="display:none;">
+          <div class="filter-group">
+            <span class="filter-label">菜系分類</span>
+            <div class="chips-scroll filter-chips" id="suggestCuisineBar"></div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">使用廚具</span>
+            <div class="chips-scroll filter-chips" id="suggestApplianceBar"></div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">快手條件</span>
+            <div class="chips-scroll filter-chips" id="suggestQuickBar"></div>
+          </div>
+          <div class="filter-panel-foot" id="suggestFilterFoot">
+            <span class="filter-result-note" id="suggestFilterNote"></span>
+            <button type="button" class="filter-reset-btn" id="suggestResetFilterBtn" style="display:none;">重設篩選</button>
+          </div>
+        </div>
         <div id="suggestContainer"></div>
       </section>
 
@@ -155,7 +172,7 @@
         <div class="section-head">
           <div>
             <h2 class="section-title">食譜圖鑑與收藏</h2>
-            <p class="section-desc">瀏覽全部 63 道精選食譜（涵蓋減脂、台、日、義、韓、泰），或檢視您的私人收藏</p>
+            <p class="section-desc">瀏覽全部 87 道精選食譜（支援 6 大菜系 × 4 種廚具與快手篩選），或檢視您的私人收藏</p>
           </div>
         </div>
 
@@ -171,7 +188,7 @@
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
-              <input type="text" class="search-input" id="recipeSearchInput" placeholder="搜尋菜名、食材或菜系（如：青醬義大利麵、打拋豬、泡菜）" autocomplete="off">
+              <input type="text" class="search-input" id="recipeSearchInput" placeholder="搜尋菜名、食材、菜系或廚具（如：氣炸雞腿、電鍋、茶碗蒸、青醬義大利麵）" autocomplete="off">
               <button type="button" class="search-clear" id="recipeSearchClear" aria-label="清除搜尋">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                   <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -182,7 +199,25 @@
           </div>
 
           <div class="quick-tags" id="quickTagsBar"></div>
-          <div class="chips-scroll" id="exploreCuisineBar"></div>
+
+          <div class="filter-panel" id="exploreFilterPanel">
+            <div class="filter-group">
+              <span class="filter-label">菜系分類</span>
+              <div class="chips-scroll filter-chips" id="exploreCuisineBar"></div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">使用廚具</span>
+              <div class="chips-scroll filter-chips" id="exploreApplianceBar"></div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">快手條件</span>
+              <div class="chips-scroll filter-chips" id="exploreQuickBar"></div>
+            </div>
+            <div class="filter-panel-foot" id="exploreFilterFoot">
+              <span class="filter-result-note" id="exploreFilterNote"></span>
+              <button type="button" class="filter-reset-btn" id="exploreResetFilterBtn" style="display:none;">重設篩選</button>
+            </div>
+          </div>
         </div>
 
         <div id="exploreContainer"></div>
@@ -254,7 +289,7 @@
 
         <div class="install-box">
           <h3>安裝至 iPhone / iPad 主畫面（全螢幕 App）</h3>
-          <p class="section-desc" style="margin-top:0;">所有 66 項食材縮圖、63 道菜品實拍圖與完整食譜皆透過瀏覽器快取儲存，開啟流暢迅速。</p>
+          <p class="section-desc" style="margin-top:0;">所有 66 項食材縮圖、87 道菜品實拍圖與完整食譜皆透過瀏覽器快取儲存，開啟流暢迅速。</p>
           <div class="install-steps">
             <div class="install-step">
               <div class="install-step-label">Step 1</div>

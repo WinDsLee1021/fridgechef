@@ -815,16 +815,19 @@ img {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   overflow: hidden;
-  box-shadow: var(--shadow-xs);
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  box-shadow: 0 2px 8px rgba(24, 38, 29, 0.045);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
   cursor: pointer;
 }
 
 @media (hover: hover) {
   .recipe-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-sm);
+    transform: translateY(-3px);
+    box-shadow: 0 10px 26px rgba(24, 38, 29, 0.09);
     border-color: var(--border-strong);
+  }
+  .recipe-card:hover .recipe-media img {
+    transform: scale(1.035);
   }
 }
 
@@ -840,11 +843,21 @@ img {
   overflow: hidden;
 }
 
+.recipe-media::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 36%;
+  background: linear-gradient(to top, rgba(20, 30, 24, 0.22), transparent);
+  pointer-events: none;
+}
+
 .recipe-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .recipe-top-badges {
@@ -894,15 +907,25 @@ img {
   position: absolute;
   bottom: 10px;
   right: 10px;
+  z-index: 2;
   width: 36px;
   height: 36px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--ink-secondary);
   box-shadow: var(--shadow-sm);
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+@media (hover: hover) {
+  .fav-fab:hover {
+    transform: scale(1.06);
+  }
 }
 
 .fav-fab.is-saved {
@@ -927,8 +950,169 @@ img {
 .recipe-sub {
   font-size: 13px;
   color: var(--ink-secondary);
-  margin: 0 0 12px;
-  line-height: 1.45;
+  margin: 0 0 10px;
+  line-height: 1.48;
+}
+
+/* ---------- Refined Editorial Filter Panel (Cuisines × Appliances × Quick) ---------- */
+.filter-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px 16px 12px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 10px rgba(24, 38, 29, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (min-width: 720px) {
+  .filter-group {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
+
+.filter-group + .filter-group {
+  padding-top: 10px;
+  border-top: 1px solid #F0F3EE;
+}
+
+.filter-label {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  padding-top: 0;
+}
+
+@media (min-width: 720px) {
+  .filter-label {
+    width: 58px;
+    padding-top: 8px;
+  }
+}
+
+.filter-chips {
+  padding: 0;
+  gap: 7px;
+  flex: 1 1 auto;
+}
+
+.filter-panel .chip-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  background: var(--bg);
+  border-color: var(--border);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.filter-panel .chip-btn svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.filter-panel .chip-btn.is-active {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(58, 107, 82, 0.22);
+}
+
+.filter-panel .chip-btn.is-active svg {
+  opacity: 1;
+}
+
+.filter-panel .chip-btn.is-quick-on {
+  background: #2C523E;
+  border-color: #2C523E;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(44, 82, 62, 0.2);
+}
+
+.filter-panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+}
+
+.filter-result-note {
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.filter-reset-btn {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sage-dark);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--sage-soft);
+  transition: background-color 0.15s ease;
+}
+
+.filter-reset-btn:hover {
+  background: #DCEAE2;
+}
+
+/* ---------- Recipe Appliance & Attribute Micro-Tags ---------- */
+.recipe-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.recipe-attr-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.recipe-attr-tag.is-appliance {
+  background: var(--sage-soft);
+  color: var(--sage-dark);
+}
+
+.recipe-attr-tag.is-handsfree {
+  background: #F9F2E4;
+  color: #845D1C;
+  border: 1px solid #EFE0C2;
+}
+
+.recipe-attr-tag.is-onepot {
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+}
+
+.detail-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 9px;
 }
 
 .recipe-meta-row {
